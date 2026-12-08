@@ -5,18 +5,20 @@ const THREE = window.THREE;
 // füllen das Protokoll aus, speichern es als PDF und entscheiden am Pult:
 // grün = besteht (Wichtel packen ins Case), rot = durchgefallen (Katapult durchs Fenster).
 //
-// Grundriss Prüfhalle: x -30..0, z -26..-3 (Norden = -z). Tür zum Flur bei x = -6.
+// Grundriss Prüfhalle: x -27..-2.5, z -24..-3 (Norden = -z). Tür zum Flur bei x = -6.
 // Hinter dem Prüfplatz teilt eine Weiche das Band: geradeaus zum Katapult, links ab zu den Wichteln.
 
-const WEST = -30;                          // Westwand mit Anlieferklappe
+const WEST = -27;                          // Westwand mit Anlieferklappe
+const OST = -2.5;                          // Ostwand (Druckerseite)
+const NORD = -24;                          // Nordwand mit Fenster zum Brennofen
 const BAND_Y = 0.9;                       // Oberkante Förderband
 const BAND_TEMPO = 3.5;                   // m/s
 const PRUEFPLATZ = { x: -22, z: -20 };
 const BAND_ENDE_X = -9;                   // Ende Hauptband (Richtung Katapult)
 const WEICHE_X = -12;                     // hier zweigt das Band zu den Wichteln ab
-const ZWEIG_ENDE_Z = -23;                 // Ende Abzweig (Richtung Wichtel)
-const CASE_POS = { x: -12, z: -24.6 };
-const WICHTELTUER = { x: -12, z: -26 };   // in der Nordwand neben dem Fenster
+const ZWEIG_ENDE_Z = -21.9;                 // Ende Abzweig (Richtung Wichtel)
+const CASE_POS = { x: -12, z: -23.0 };
+const WICHTELTUER = { x: -12, z: NORD };   // in der Nordwand neben dem Fenster
 const KATAPULT = { x: -7, z: -21.2, y: 1.5 };
 
 function aufbauen(ctx) {
@@ -191,9 +193,9 @@ function aufbauen(ctx) {
   arm.rotation.x = ARM_RUHE;
   // Fensterrahmen
   for (const [w, h, x, y] of [[4.3, 0.15, -7, 1.8], [4.3, 0.15, -7, 4.3], [0.15, 2.6, -9.05, 3.05], [0.15, 2.6, -4.95, 3.05]])
-    quader(w, h, 0.4, 0x8a9099, x, y, -26);
+    quader(w, h, 0.4, 0x8a9099, x, y, NORD);
   // Rollladen im Fenster: geht nur auf, wenn ein Gerät zum Brennofen fliegt
-  const laden = new THREE.Group(); laden.position.set(K.x, 4.3, -26); G.add(laden);
+  const laden = new THREE.Group(); laden.position.set(K.x, 4.3, NORD); G.add(laden);
   {
     const c = document.createElement('canvas'); c.width = 16; c.height = 64; const x = c.getContext('2d');
     for (let i = 0; i < 8; i++) { x.fillStyle = '#9aa1a8'; x.fillRect(0, i * 8, 16, 6); x.fillStyle = '#6d737a'; x.fillRect(0, i * 8 + 6, 16, 2); }
@@ -201,11 +203,11 @@ function aufbauen(ctx) {
     const geo = new THREE.BoxGeometry(4.0, 2.5, 0.06); geo.translate(0, -1.25, 0);
     laden.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tx })));
   }
-  quader(4.4, 0.35, 0.3, 0x6d737a, K.x, 4.5, -25.75);
+  quader(4.4, 0.35, 0.3, 0x6d737a, K.x, 4.5, NORD + 0.25);
   const rollladen = (auf, dauer = 0.7) => { const von = laden.scale.y, nach = auf ? 0.03 : 1; return tween(dauer, p => { laden.scale.y = von + (nach - von) * glatt(p); }); };
 
   // ---------- Brennofen: direkt außen an die Wand gebaut, Öffnung hinter dem Fenster ----------
-  const OFEN = { x: K.x, front: -26.2 };
+  const OFEN = { x: K.x, front: NORD - 0.2 };
   {
     const ziegel = (() => {
       const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
@@ -217,7 +219,7 @@ function aufbauen(ctx) {
     koerper.position.set(OFEN.x, 2.45, OFEN.front - 1.3); G.add(koerper);
     var glut = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.7), new THREE.MeshBasicMaterial({ color: 0xff6a10 })); glut.position.set(OFEN.x, 3.05, OFEN.front + 0.01); G.add(glut);
     const kern = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshBasicMaterial({ color: 0xffd040 })); kern.position.set(OFEN.x, 2.8, OFEN.front + 0.02); G.add(kern);
-    const sOfen = ctx.schild('Brennofen', '#333333', 1.4, 0.28); sOfen.position.set(OFEN.x, 4.5, -25.59);
+    const sOfen = ctx.schild('Brennofen', '#333333', 1.4, 0.28); sOfen.position.set(OFEN.x, 4.5, NORD + 0.41);
     var ofenFlamme = 0;
     ctx.jedesBild(dt => {
       const f = Math.sin(performance.now() / 90) * 0.15 + Math.sin(performance.now() / 37) * 0.1;
@@ -238,8 +240,8 @@ function aufbauen(ctx) {
     for (let i = 0; i < SP; i++) for (let j = 0; j < ZE; j++) b.fillRect(i * P + 1, j * P + 1, 2, 2);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const band = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 0.35), new THREE.MeshBasicMaterial({ map: tex }));
-    band.position.set(-17.5, 4.65, -25.82); G.add(band);
-    quader(11.4, 0.47, 0.12, 0x222222, -17.5, 4.65, -25.9);
+    band.position.set(-17.5, 4.65, NORD + 0.18); G.add(band);
+    quader(11.4, 0.47, 0.12, 0x222222, -17.5, 4.65, NORD + 0.1);
     let maske = null, text = '', spalte = 0, takt = 0;
     function neuerText() {
       const n = R2.GERAETE.length, g = Math.min(index, n);
@@ -262,7 +264,7 @@ function aufbauen(ctx) {
   })();
 
   // ---------- Drucker für das Zertifikat (neben der Tür, Ostseite) ----------
-  const DRUCKER = { x: -2.2, z: -3.6 };
+  const DRUCKER = { x: -3.5, z: -3.6 };
   ctx.box(1.2, 0.85, 0.7, 0x8a9099, DRUCKER.x, 0, DRUCKER.z);
   quader(0.9, 0.38, 0.55, 0xe8e8e8, DRUCKER.x, 1.04, DRUCKER.z);
   quader(0.7, 0.04, 0.3, 0x333333, DRUCKER.x, 1.25, DRUCKER.z - 0.05);
@@ -294,7 +296,7 @@ function aufbauen(ctx) {
 
   // ---------- Debug: Prüfhalle zurücksetzen (hinten links in der Ecke, unter der Rundumleuchte) ----------
   {
-    const RX = WEST + 0.2, RZ = -24.6;
+    const RX = WEST + 0.2, RZ = NORD + 1.4;
     quader(0.12, 0.5, 0.5, 0x333333, RX, 1.3, RZ);
     const k = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 24), 0xc81e1e, RX + 0.11, 1.3, RZ); k.rotation.z = -Math.PI / 2;
     const sR = ctx.schild('Debug: Zurücksetzen', '#b32c22', 1.3, 0.22); sR.position.set(RX + 0.07, 1.75, RZ); sR.rotation.y = Math.PI / 2;
@@ -453,7 +455,7 @@ function aufbauen(ctx) {
 
   // ---------- Rundumleuchten ----------
   const sirenen = [];
-  for (const [x, z, rot] of [[-2.5, -25.75, 0], [WEST + 0.25, -24, Math.PI / 2], [WEST + 0.25, -12, Math.PI / 2], [-0.25, -16, -Math.PI / 2]]) {
+  for (const [x, z, rot] of [[-3.75, NORD + 0.25, 0], [WEST + 0.25, NORD + 2, Math.PI / 2], [WEST + 0.25, -12, Math.PI / 2], [OST - 0.25, -14, -Math.PI / 2]]) {
     const s = new THREE.Group(); s.position.set(x, 4.3, z); s.rotation.y = rot; G.add(s);
     const halter = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.5), mat(0x333333)); halter.position.set(0, -0.08, 0.25); s.add(halter);
     const fuss = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.12, 20), mat(0x222222)); fuss.position.set(0, 0, 0.42); s.add(fuss);
@@ -557,8 +559,8 @@ function aufbauen(ctx) {
   {
     const { fluss, erkl } = R2.diagramm.bilder();
     // hinter dem Förderband, groß und leicht zum Prüfplatz gedreht
-    metaplanwand(fluss, -26.4, -23.6, 0.18, 5.0, 4.15, 0.45);
-    metaplanwand(erkl, -16.9, -23.8, -0.15, 4.8, 2.6, 1.2);
+    metaplanwand(fluss, -24.2, -22.6, 0.18, 5.0, 4.15, 0.45);
+    metaplanwand(erkl, -16.9, -22.8, -0.15, 4.8, 2.6, 1.2);
   }
   // Anleitungsgemälde an der Ostwand
   function gemaelde(titel, absaetze, zeichne) {
@@ -603,8 +605,12 @@ function aufbauen(ctx) {
     ['4. Entscheiden', ['Speichere das Protokoll als PDF und leg es auf deinem Rechner ab. Dann öffnen sich die Abdeckungen am Pult.', 'Grün: Das Gerät besteht. Rot: Das Gerät fällt durch.'], ikon.entscheiden],
   ];
   // Südwand neben der Eingangstür, von links nach rechts lesbar (Blick nach Süden: Osten ist links).
+  // Reihenfolge an der Wand: Bild 1, Halter, Bild 2, Bild 3, dann um die Ecke Bild 4.
   // Zwischen Bild 1 und 2 hängen Messgerät und Klemmbrett.
-  bilder.forEach(([t, abs, ik], i) => wandbild(gemaelde(t, abs, ik), 4.6, 3.41, [-10.1, -17.8, -22.7, -27.6][i], 2.5, -3.2, Math.PI));
+  // Bild 4 hängt an der Westwand gleich um die Ecke
+  bilder.forEach(([t, abs, ik], i) => i < 3
+    ? wandbild(gemaelde(t, abs, ik), 4.6, 3.41, [-10.1, -17.8, -22.7][i], 2.5, -3.2, Math.PI)
+    : wandbild(gemaelde(t, abs, ik), 4.6, 3.41, WEST + 0.2, 2.5, -7.0, Math.PI / 2));
 
   // ---------- Geräteablauf ----------
   function setzeGeraetAuf(x, y, z) { aktuell.modell.gruppe.position.set(x, y, z); }
