@@ -5,6 +5,19 @@
 
 const BLAU = '#1f3fd6', ROT = '#d42020', GELB = '#ffe21a';
 const QUELLE = 'nach: Amprobe Europe GmbH, Ein kurzer Leitfaden durch die VDE 0701/0702, Seite 4';
+const ERKLAERUNG = [
+  ['*', 'Grenzwert gilt für Anschlussleitungen bis 5 m. Je weitere 7,5 m kommen 0,1 Ω dazu, höchstens aber 1 Ω.'],
+  ['1', 'Wenn die Isolationsmessung technisch nicht möglich ist oder nicht sichergestellt ist, dass sie alle Teile unter Netzspannung erfasst (zum Beispiel elektrisches Startrelais): Gleich den Strom messen.'],
+  ['2', 'Die Messmethode ist frei wählbar.'],
+  ['3', 'Nur an berührbaren leitfähigen Teilen messen, die nicht mit dem Schutzleiter verbunden sind.'],
+];
+// Erklärungen als Text (markier- und kopierbar) für Q und "Wie messe ich?"
+function erklaerungHtml() {
+  return `<div class="dia-text" style="border:1px solid #ddd;padding:10px 14px;background:#fff;user-select:text">
+    <h3 style="margin:0 0 6px;color:#004993">Erklärungen zum Ablaufdiagramm</h3>
+    <table style="border-collapse:collapse">${ERKLAERUNG.map(([n, t]) => `<tr><td style="vertical-align:top;padding:3px 10px 3px 0;font-weight:700">${n === '*' ? '*' : '(' + n + ')'}</td><td style="padding:3px 0">${t.replace(/ /g, ' ')}</td></tr>`).join('')}</table>
+    <p style="margin:6px 0 0;font-size:11px;color:#666">${QUELLE}</p></div>`;
+}
 
 function rund(x, X, Y, W, H, r) {
   x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r);
@@ -92,12 +105,7 @@ function zeichneErklaerung() {
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.fillStyle = '#004993'; x.font = 'bold 84px Arial'; x.fillText('Erklärungen zum Ablaufdiagramm', 70, 130);
   x.fillStyle = '#f39100'; x.fillRect(70, 160, 300, 12);
-  const zeilen = [
-    ['*', 'Grenzwert gilt für Anschlussleitungen bis 5 m. Je weitere 7,5 m kommen 0,1 Ω dazu, höchstens aber 1 Ω.'],
-    ['1', 'Wenn die Isolationsmessung technisch nicht möglich ist oder nicht sichergestellt ist, dass sie alle Teile unter Netzspannung erfasst (zum Beispiel elektrisches Startrelais): Gleich den Strom messen.'],
-    ['2', 'Die Messmethode ist frei wählbar.'],
-    ['3', 'Nur an berührbaren leitfähigen Teilen messen, die nicht mit dem Schutzleiter verbunden sind.'],
-  ];
+  const zeilen = ERKLAERUNG;
   let y = 290;
   x.font = '62px Arial';
   for (const [n, t] of zeilen) {
@@ -120,5 +128,5 @@ let cache = null;
 function bilder() { return cache ||= { fluss: zeichneFluss(), erkl: zeichneErklaerung() }; }
 
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { diagramm: { bilder } });
+Object.assign(window.LF2.r2, { diagramm: { bilder, erklaerungHtml } });
 })();

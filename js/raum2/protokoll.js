@@ -15,6 +15,9 @@ const MESS = [
   ['ibs', 'Berührungsstrom', 'mA'],
   ['iea', 'Ersatzableitstrom', 'mA'],
 ];
+const ZEILEN = MESS.length;                 // Messzeilen im Protokoll, Reihenfolge von oben nach unten
+const MESS_NAME = Object.fromEntries(MESS.map(([k, n]) => [k, n]));
+const MESS_EINHEIT = Object.fromEntries(MESS.map(([k, , e]) => [k, e]));
 const MESSGERAET = { typ: 'Prüftec PT 702', ident: 'MG-0702-01' };
 const PRUEFER = 'Auszubildende Fachkraft für Veranstaltungstechnik';
 
@@ -39,6 +42,8 @@ const CSS = `
 .pk-frage{background:#fff4d6;border:2px solid #f39100;border-radius:6px;padding:10px 12px;margin:8px 0;font-size:14px}
 .pk-frage div{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .pk .mitte{text-align:center}
+.pk select{font:inherit;padding:2px 4px;border:1px solid #999;max-width:210px}
+.pk .nr{font-weight:700;white-space:nowrap}
 .pk .hinweis{background:#fff4d6;border:1px solid #f39100;padding:6px 8px;margin:6px 0;border-radius:4px}
 #druck{display:none}
 @media print{
@@ -94,11 +99,17 @@ function html(g, daten, druck = false) {
         <td class="mitte">${druck ? x(daten['s_' + k] === 'nio') : `<input type="radio" name="s_${k}" value="nio" ${daten['s_' + k] === 'nio' ? 'checked' : ''}>`}</td></tr>`).join('')}
     </table>
     <table>
-      <tr><th>Messungen</th><th>Grenzwert</th><th>Messwert</th><th class="mitte">i.O.</th><th class="mitte">n.i.O.</th><th>Bemerkungen</th></tr>
-      ${MESS.map(([k, t, e]) => `<tr><td>${t}</td><td>${text('m_' + k + '_gw')} ${e}</td><td>${text('m_' + k + '_mw')} ${e}</td>
-        <td class="mitte">${druck ? x(daten['m_' + k + '_e'] === 'io') : `<input type="radio" name="m_${k}_e" value="io" ${daten['m_' + k + '_e'] === 'io' ? 'checked' : ''}>`}</td>
-        <td class="mitte">${druck ? x(daten['m_' + k + '_e'] === 'nio') : `<input type="radio" name="m_${k}_e" value="nio" ${daten['m_' + k + '_e'] === 'nio' ? 'checked' : ''}>`}</td>
-        <td>${text('m_' + k + '_bem', 'lang')}</td></tr>`).join('')}
+      <tr><th>Nr.</th><th>Messung (in der Reihenfolge, in der du misst)</th><th>Grenzwert</th><th>Messwert</th><th class="mitte">i.O.</th><th class="mitte">n.i.O.</th><th>Bemerkungen</th></tr>
+      ${Array.from({ length: ZEILEN }, (_, i) => {
+        const z = 'z' + (i + 1), art = daten[z + '_art'] || '', e = MESS_EINHEIT[art] || '';
+        const wahl = druck ? `<span class="feld">${MESS_NAME[art] || ''}</span>`
+          : `<select name="${z}_art"><option value="">bitte wählen</option>${MESS.map(([k, n]) => `<option value="${k}" ${art === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+        const ein = `<span class="einheit" data-zeile="${z}">${e}</span>`;
+        return `<tr><td class="nr">${i + 1}.</td><td>${wahl}</td><td>${text(z + '_gw')} ${ein}</td><td>${text(z + '_mw')} ${ein}</td>
+        <td class="mitte">${druck ? x(daten[z + '_e'] === 'io') : `<input type="radio" name="${z}_e" value="io" ${daten[z + '_e'] === 'io' ? 'checked' : ''}>`}</td>
+        <td class="mitte">${druck ? x(daten[z + '_e'] === 'nio') : `<input type="radio" name="${z}_e" value="nio" ${daten[z + '_e'] === 'nio' ? 'checked' : ''}>`}</td>
+        <td>${text(z + '_bem', 'lang')}</td></tr>`;
+      }).join('')}
     </table>
     <table>
       <tr><td style="width:30%"><b>Verwendetes Messgerät</b></td><td>Fabrikat/Typ: <span class="feld">${MESSGERAET.typ}</span> &nbsp; Ident.-Nr.: <span class="feld">${MESSGERAET.ident}</span></td></tr>
@@ -115,13 +126,14 @@ function html(g, daten, druck = false) {
 function luecken(d) {
   const leer = (n) => !(d[n] || '').trim();
   const offen = ['pruefart', 'sk'].filter(leer);
-  const nio = SICHT.some(([k]) => d['s_' + k] === 'nio') || MESS.some(([k]) => d['m_' + k + '_e'] === 'nio');
+  const zeilen = Array.from({ length: ZEILEN }, (_, i) => 'z' + (i + 1));
+  const nio = SICHT.some(([k]) => d['s_' + k] === 'nio') || zeilen.some(z => d[z + '_e'] === 'nio');
   if (!nio) {
     for (const [k] of SICHT) if (leer('s_' + k)) offen.push('s_' + k);
-    const teile = (k) => ['m_' + k + '_gw', 'm_' + k + '_mw', 'm_' + k + '_e'];
-    const begonnen = MESS.filter(([k]) => teile(k).some(n => !leer(n)));
-    if (!begonnen.length) MESS.forEach(([k]) => offen.push('m_' + k + '_mw'));
-    for (const [k] of begonnen) offen.push(...teile(k).filter(leer));
+    const teile = (z) => [z + '_art', z + '_gw', z + '_mw', z + '_e'];
+    const begonnen = zeilen.filter(z => teile(z).some(n => !leer(n)));
+    if (!begonnen.length) offen.push('z1_art');
+    for (const z of begonnen) offen.push(...teile(z).filter(leer));
   }
   if (leer('ergebnis')) offen.push('ergebnis');
   if (d.ergebnis === 'maengel' && leer('maengel')) offen.push('maengel');
@@ -133,16 +145,20 @@ function luecken(d) {
 function oeffne(ctx, g, { beiDruck, beiDebug }) {
   cssEinbauen();
   const schluessel = 'r2_prot_' + g.id;
-  const daten = ctx.fortschritt.lesen(schluessel, {});
+  const daten = umstellen(ctx.fortschritt.lesen(schluessel, {}));
   const el = document.createElement('div'); el.dataset.art = 'protokoll';
   function zeichne() {
     el.innerHTML = `<div class="pk-oben"><button type="button" class="debug">Debug: richtig ausfüllen</button></div>`
       + html(g, daten)
       + `<div class="pk-frage" style="display:none"></div>
       <div class="pk-leiste"><button type="button" class="grau leeren">Protokoll leeren</button><button type="button" class="pdf">PDF speichern</button></div>`;
-    el.querySelectorAll('input').forEach(i => i.addEventListener(i.type === 'radio' ? 'change' : 'input', () => {
+    el.querySelectorAll('input, select').forEach(i => i.addEventListener(i.type === 'text' ? 'input' : 'change', () => {
       daten[i.name] = i.value; ctx.fortschritt.schreiben(schluessel, daten);
       el.querySelectorAll(`[name="${i.name}"]`).forEach(x => x.closest('td').classList.remove('offen'));
+      if (i.tagName === 'SELECT') {
+        const z = i.name.replace('_art', '');
+        el.querySelectorAll(`.einheit[data-zeile="${z}"]`).forEach(s => { s.textContent = MESS_EINHEIT[i.value] || ''; });
+      }
     }));
     el.querySelector('.pdf').onclick = () => {
       const offen = luecken(daten);
@@ -206,46 +222,85 @@ function zahlAus(text) {
 const gleich = (a, b) => Math.abs(a - b) <= Math.max(0.011, Math.abs(b) * 0.01);
 function istIO(key, mw, gw) { return MEHR_IST_GUT[key] ? mw > gw : mw < gw; }
 
+// Alte Protokolle (feste Zeile je Messart, m_<art>_...) auf frei wählbare Zeilen z1.. umstellen
+function umstellen(d) {
+  if (Object.keys(d).some(k => /^z\d+_/.test(k))) return d;
+  let n = 0;
+  for (const [k] of MESS) {
+    const teile = ['gw', 'mw', 'e', 'bem'];
+    if (!teile.some(s => (d['m_' + k + '_' + s] || '').trim())) continue;
+    const z = 'z' + (++n);
+    d[z + '_art'] = k;
+    for (const s of teile) { if (d['m_' + k + '_' + s]) d[z + '_' + s] = d['m_' + k + '_' + s]; delete d['m_' + k + '_' + s]; }
+  }
+  return d;
+}
+// Eingetragene Messungen in Protokollreihenfolge: [{ nr, k, gw, mw, e }]
+function messungen(d) {
+  const liste = [];
+  for (let i = 1; i <= ZEILEN; i++) {
+    const z = 'z' + i, k = d[z + '_art'];
+    if (k) liste.push({ nr: i, k, gw: d[z + '_gw'], mw: d[z + '_mw'], e: d[z + '_e'] });
+  }
+  return liste;
+}
+// Ablauf laut Diagramm: loesung.folge, ein Eintrag ist eine Messart oder eine Gruppe [a, b] (frei wählbar)
+const folgeIndex = (g, k) => g.loesung.folge.findIndex(s => Array.isArray(s) ? s.includes(k) : s === k);
+const sichtOk = (g) => Object.values(g.sicht).every(Boolean);
+
 // Liefert ein vollständig und richtig ausgefülltes Protokoll
 function musterDaten(g) {
   const l = g.loesung, d = {};
   d.pruefart = g.anlass;
   d.sk = String(g.sk);
   for (const [k] of SICHT) d['s_' + k] = g.sicht[k] ? 'io' : 'nio';
-  const keys = [...l.pflicht, ...l.wahl.map(gr => gr[0])];
-  const sichtOk = Object.values(g.sicht).every(Boolean);
-  for (const k of (sichtOk ? keys : Object.keys(l.soll))) {
-    const s = l.soll[k];
-    d['m_' + k + '_gw'] = komma(s.gw);
-    d['m_' + k + '_mw'] = komma(s.mw[0]);
-    d['m_' + k + '_e'] = istIO(k, s.mw[0], s.gw) ? 'io' : 'nio';
-  }
+  // Bei einem Mangel in der Sichtprüfung wird nicht gemessen
+  if (sichtOk(g)) l.folge.forEach((s, i) => {
+    const k = Array.isArray(s) ? s[0] : s, w = l.soll[k], z = 'z' + (i + 1);
+    d[z + '_art'] = k;
+    d[z + '_gw'] = komma(w.gw);
+    d[z + '_mw'] = komma(w.mw[0]);
+    d[z + '_e'] = istIO(k, w.mw[0], w.gw) ? 'io' : 'nio';
+  });
   d.ergebnis = g.defekt ? 'maengel' : 'keine';
   if (g.defekt) d.maengel = g.grund;
   return d;
 }
 
+// Messungen, die laut Ablaufdiagramm nicht nötig sind (nicht im Ablauf, doppelt, oder beide Messungen einer frei wählbaren Gruppe).
+// Nach einem Mangel in der Sichtprüfung wird hier nichts beanstandet.
+function unnoetig(g, d) {
+  if (!sichtOk(g)) return [];
+  const f = [], belegt = new Set();
+  for (const m of messungen(umstellen(d))) {
+    const i = folgeIndex(g, m.k);
+    if (i < 0 || belegt.has(i)) f.push(m); else belegt.add(i);
+  }
+  return f;
+}
+
 // Prüft ein ausgefülltes Protokoll gegen die Musterlösung. Rückgabe: Liste der Fehler (leer = richtig)
 function pruefe(g, d) {
+  d = umstellen(d);
   const l = g.loesung, f = [];
   if (d.pruefart !== g.anlass) f.push('Prüfanlass');
   if (d.sk !== String(g.sk)) f.push('Schutzklasse');
   for (const [k, t] of SICHT) if (d['s_' + k] !== (g.sicht[k] ? 'io' : 'nio')) f.push('Sichtprüfung: ' + t);
-  const sichtOk = Object.values(g.sicht).every(Boolean);
-  const ausgefuellt = (k) => (d['m_' + k + '_mw'] || '').trim() !== '';
-  if (sichtOk) {
-    for (const k of l.pflicht) if (!ausgefuellt(k)) f.push('Messung fehlt: ' + k);
-    for (const gr of l.wahl) if (!gr.some(ausgefuellt)) f.push('Messung fehlt: ' + gr.join(' oder '));
+  const liste = messungen(d).filter(m => (m.mw || '').trim() !== '');
+  if (sichtOk(g)) {
+    l.folge.forEach((s, i) => { if (!liste.some(m => folgeIndex(g, m.k) === i)) f.push('Messung fehlt: ' + [].concat(s).join(' oder ')); });
+    if (unnoetig(g, d).length) f.push('Unnötige Messung');
+    const reihe = liste.map(m => folgeIndex(g, m.k)).filter(i => i >= 0);
+    if (reihe.some((v, i) => i && v < reihe[i - 1])) f.push('Reihenfolge der Messungen');
   }
-  for (const [k] of MESS) {
-    if (!ausgefuellt(k)) continue;
-    const s = l.soll[k];
-    if (!s) { f.push('Messung passt nicht zum Gerät: ' + k); continue; }
-    const gw = zahlAus(d['m_' + k + '_gw']), mw = zahlAus(d['m_' + k + '_mw']);
-    if (!gleich(gw, s.gw)) f.push('Grenzwert: ' + k);
-    if (!s.mw.some(v => gleich(mw, v))) f.push('Messwert: ' + k);
-    const soll = istIO(k, isNaN(mw) ? s.mw[0] : mw, s.gw) ? 'io' : 'nio';
-    if (d['m_' + k + '_e'] !== soll) f.push('Bewertung: ' + k);
+  for (const m of liste) {
+    const s = l.soll[m.k];
+    if (!s) { f.push('Messung passt nicht zum Gerät: ' + m.k); continue; }
+    const gw = zahlAus(m.gw), mw = zahlAus(m.mw);
+    if (!gleich(gw, s.gw)) f.push('Grenzwert: ' + m.k);
+    if (!s.mw.some(v => gleich(mw, v))) f.push('Messwert: ' + m.k);
+    const soll = istIO(m.k, isNaN(mw) ? s.mw[0] : mw, s.gw) ? 'io' : 'nio';
+    if (m.e !== soll) f.push('Bewertung: ' + m.k);
   }
   if (d.ergebnis !== (g.defekt ? 'maengel' : 'keine')) f.push('Prüfergebnis');
   if (g.defekt && !(d.maengel || '').trim()) f.push('Mängel nicht beschrieben');
@@ -255,11 +310,12 @@ function pruefe(g, d) {
 // Defektes Gerät auf Rot: Der Mangel muss im Protokoll stehen. Bei einem fehlerhaften Messwert
 // die Messung mit Grenzwert, Messwert und n.i.O., bei einem Sichtmangel der Punkt der Sichtprüfung als n.i.O.
 function pruefeMangel(g, d) {
+  d = umstellen(d);
   const f = [];
   const schlecht = Object.entries(g.loesung.soll).filter(([k, s]) => !istIO(k, s.mw[0], s.gw));
-  if (schlecht.length) {
-    const drin = schlecht.some(([k, s]) => gleich(zahlAus(d['m_' + k + '_gw']), s.gw)
-      && s.mw.some(v => gleich(zahlAus(d['m_' + k + '_mw']), v)) && d['m_' + k + '_e'] === 'nio');
+  if (sichtOk(g) && schlecht.length) {
+    const drin = messungen(d).some(m => schlecht.some(([k, s]) => m.k === k && gleich(zahlAus(m.gw), s.gw)
+      && s.mw.some(v => gleich(zahlAus(m.mw), v)) && m.e === 'nio'));
     if (!drin) f.push('Mangel nicht eingetragen: ' + schlecht.map(([k]) => k).join(' oder '));
   } else {
     for (const [k, t] of SICHT) if (!g.sicht[k] && d['s_' + k] !== 'nio') f.push('Sichtprüfung: ' + t);
@@ -268,5 +324,5 @@ function pruefeMangel(g, d) {
 }
 
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe, pruefeMangel, luecken, druckeSeite } });
+Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe, pruefeMangel, unnoetig, messungen, luecken, druckeSeite, MESS_NAME } });
 })();

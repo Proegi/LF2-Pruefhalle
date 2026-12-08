@@ -31,7 +31,7 @@ const CSS = `
 
 // Kurzanleitung zum Prüfgerät (aufklappbar)
 const WIE_MESSE_ICH = `<div class="gv-box gv-wie"><details><summary>Wie messe ich?</summary>
-  <details><summary>Welche Messungen? (Ablaufdiagramm)</summary><p>Tippe ein Bild an, dann wird es groß.</p><img class="dia-fluss" alt="Ablaufdiagramm"><img class="dia-erkl" alt="Erklärungen zum Ablaufdiagramm"></details>
+  <details><summary>Welche Messungen? (Ablaufdiagramm)</summary><p>Tippe das Bild an, dann wird es groß.</p><img class="dia-fluss" alt="Ablaufdiagramm"><div class="dia-erkl"></div></details>
   <details><summary>Prüfgerät bedienen</summary><p>Zieh den Netzstecker des Prüflings im Bild auf die Prüfsteckdose am Prüfgerät oder auf die Netzsteckdose hinter dem Prüfling. Zum Ausstecken ziehst du ihn daneben. Leg bei Bedarf die Prüfspitze an, indem du am Gerät auf die Stelle klickst. Stell den Drehschalter auf die Messung und drück START. Lies den Wert ab und trag ihn ins Protokoll ein (Tab).</p></details>
   <details><summary>R-PE Schutzleiterwiderstand</summary><p>Stecker in die Prüfsteckdose. Prüfspitze an blankes Metall, das mit dem Schutzleiter verbunden ist, zum Beispiel an die Erdungsschraube. Drehschalter auf R-PE, START.</p></details>
   <details><summary>R-ISO Isolationswiderstand</summary><p>Stecker in die Prüfsteckdose, Gerät einschalten. Schutzklasse I: ohne Prüfspitze. Schutzklasse II und III: Prüfspitze an berührbares Metall. Drehschalter auf R-ISO, START.</p></details>
@@ -251,7 +251,8 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
   rechts.insertAdjacentHTML('beforeend', WIE_MESSE_ICH);
   {
     const dia = R2.diagramm.bilder(), gross = el.querySelector('.gv-gross');
-    for (const [cls, c] of [['.dia-fluss', dia.fluss], ['.dia-erkl', dia.erkl]]) {
+    rechts.querySelector('.dia-erkl').innerHTML = R2.diagramm.erklaerungHtml();
+    for (const [cls, c] of [['.dia-fluss', dia.fluss]]) {
       const img = rechts.querySelector(cls); img.src = c.toDataURL();
       img.onclick = () => { gross.innerHTML = ''; const i = img.cloneNode(); i.style.cursor = 'zoom-out'; gross.appendChild(i); gross.style.display = 'block'; };
     }

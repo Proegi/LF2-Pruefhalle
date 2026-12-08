@@ -14,8 +14,9 @@ const THREE = window.THREE;
 //   rpe [Ohm], riso [MOhm] (Zahl oder je Teilname), iea/iabl [mA], ibs [mA je Teilname]
 //   relais: Werte, solange das Startrelais offen ist (ohne Netzspannung)
 // sicht: true = i.O. (Typenschild, Gehäuse, Leitung, Zugentlastung)
-// loesung: richtig ausgefülltes Protokoll. pflicht = diese Messungen müssen drinstehen,
-//   wahl = aus jeder Gruppe mindestens eine (Messmethode frei wählbar), soll = Grenzwert und
+// loesung: richtig ausgefülltes Protokoll. folge = Messungen laut Ablaufdiagramm in dieser Reihenfolge,
+//   eine Gruppe [a, b] heißt: genau eine davon (Messmethode frei wählbar). Andere Messungen gelten
+//   als unnötig. Nach einem Mangel in der Sichtprüfung wird nicht gemessen. soll = Grenzwert und
 //   zulässige Messwerte (mehrere, wenn es auf die Stelle der Prüfspitze ankommt)
 
 const GERAETE = [
@@ -34,7 +35,7 @@ const GERAETE = [
     sicht: { typenschild: true, gehaeuse: true, leitung: true, zugentlastung: true },
     werte: { rpe: 0.17, riso: 185, iea: 0.41, iabl: 0.36, ibs: {} },
     defekt: false,
-    loesung: { pflicht: ['rpe', 'riso'], wahl: [['iabl', 'iea']], soll: { rpe: { gw: 0.3, mw: [0.17] }, riso: { gw: 1, mw: [185] }, iabl: { gw: 3.5, mw: [0.36] }, iea: { gw: 3.5, mw: [0.41] } } },
+    loesung: { folge: ['rpe', 'riso', ['iabl', 'iea']], soll: { rpe: { gw: 0.3, mw: [0.17] }, riso: { gw: 1, mw: [185] }, iabl: { gw: 3.5, mw: [0.36] }, iea: { gw: 3.5, mw: [0.41] } } },
   },
   {
     id: 'ls', modell: 'ladeschale', sk: 3, schalter: 'keiner', startrelais: false,
@@ -50,7 +51,7 @@ const GERAETE = [
     sicht: { typenschild: true, gehaeuse: true, leitung: true, zugentlastung: true },
     werte: { riso: { bodenplatte: 12.5 }, iea: 0, iabl: 0, ibs: {} },
     defekt: false,
-    loesung: { pflicht: ['riso'], wahl: [], soll: { riso: { gw: 0.25, mw: [12.5] } } },
+    loesung: { folge: ['riso'], soll: { riso: { gw: 0.25, mw: [12.5] } } },
   },
   {
     id: 'pa', modell: 'lautsprecher', sk: 2, schalter: 'kipp', startrelais: false,
@@ -67,7 +68,7 @@ const GERAETE = [
     werte: { riso: { gitter: 1.4, rueckplatte: 1.4 }, iea: { gitter: 0.19, rueckplatte: 0.17 }, iabl: 0,
              ibs: { gitter: 0.11, rueckplatte: 0.09 } },
     defekt: true, grund: 'Isolationswiderstand zu klein (Schutzklasse II verlangt mehr als 2 MΩ)',
-    loesung: { pflicht: ['riso'], wahl: [['ibs', 'iea']], soll: { riso: { gw: 2, mw: [1.4] }, ibs: { gw: 0.5, mw: [0.11, 0.09] }, iea: { gw: 0.5, mw: [0.19, 0.17] } } },
+    loesung: { folge: ['riso', ['ibs', 'iea']], soll: { riso: { gw: 2, mw: [1.4] }, ibs: { gw: 0.5, mw: [0.11, 0.09] }, iea: { gw: 0.5, mw: [0.19, 0.17] } } },
   },
   {
     id: 'fl', modell: 'fluter', sk: 1, schalter: 'keiner', startrelais: false,
@@ -84,7 +85,7 @@ const GERAETE = [
     sicht: { typenschild: true, gehaeuse: true, leitung: true, zugentlastung: true },
     werte: { rpe: 0.33, riso: 240, iea: 0.52, iabl: 0.47, ibs: { buegel: 0.06 } },
     defekt: false,
-    loesung: { pflicht: ['rpe', 'riso', 'ibs'], wahl: [['iabl', 'iea']], soll: { rpe: { gw: 0.4, mw: [0.33] }, riso: { gw: 1, mw: [240] }, iabl: { gw: 3.5, mw: [0.47] }, iea: { gw: 3.5, mw: [0.52] }, ibs: { gw: 0.5, mw: [0.06] } } },
+    loesung: { folge: ['rpe', 'riso', ['iabl', 'iea'], 'ibs'], soll: { rpe: { gw: 0.4, mw: [0.33] }, riso: { gw: 1, mw: [240] }, iabl: { gw: 3.5, mw: [0.47] }, iea: { gw: 3.5, mw: [0.52] }, ibs: { gw: 0.5, mw: [0.06] } } },
   },
   {
     id: 'hz', modell: 'hazer', sk: 1, schalter: 'taster', startrelais: true,
@@ -102,7 +103,7 @@ const GERAETE = [
     werte: { rpe: 0.11, riso: 66, iea: 0.05, iabl: 4.6, ibs: {},
              relais: { riso: 66, iea: 0.05 } },
     defekt: true, grund: 'Schutzleiterstrom zu groß (Fehler hinter dem Startrelais, nur unter Netzspannung messbar)',
-    loesung: { pflicht: ['rpe', 'iabl'], wahl: [], soll: { rpe: { gw: 0.3, mw: [0.11] }, iabl: { gw: 3.5, mw: [4.6] } } },
+    loesung: { folge: ['rpe', 'iabl'], soll: { rpe: { gw: 0.3, mw: [0.11] }, iabl: { gw: 3.5, mw: [4.6] } } },
   },
   {
     id: 'par', modell: 'par', sk: 1, schalter: 'keiner', startrelais: false,
@@ -118,7 +119,7 @@ const GERAETE = [
     sicht: { typenschild: true, gehaeuse: true, leitung: true, zugentlastung: false },
     werte: { rpe: 0.14, riso: 300, iea: 0.21, iabl: 0.18, ibs: {} },
     defekt: true, grund: 'Zugentlastung am Stecker herausgerutscht, Adern sichtbar',
-    loesung: { pflicht: [], wahl: [], soll: { rpe: { gw: 0.3, mw: [0.14] }, iabl: { gw: 3.5, mw: [0.18] }, iea: { gw: 3.5, mw: [0.21] } } },
+    loesung: { folge: ['rpe', 'riso', ['iabl', 'iea']], soll: { rpe: { gw: 0.3, mw: [0.14] }, riso: { gw: 1, mw: [300] }, iabl: { gw: 3.5, mw: [0.18] }, iea: { gw: 3.5, mw: [0.21] } } },
   },
 ];
 

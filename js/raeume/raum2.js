@@ -649,10 +649,11 @@ function aufbauen(ctx) {
   // Q: Ablaufdiagramm groß ansehen (auch über der Geräteansicht)
   ctx.taste('KeyQ', () => {
     if (ebeneZeigt('diagramm')) { ctx.schliesseEbene(); return; }
-    const { fluss, erkl } = R2.diagramm.bilder();
+    const { fluss } = R2.diagramm.bilder();
     const el = document.createElement('div'); el.dataset.art = 'diagramm';
     el.innerHTML = '<h2 style="margin:0 0 8px;color:#004993">Ablaufdiagramm DIN VDE 0701/0702</h2><p style="margin:0 0 8px">Q schließt das Diagramm wieder.</p>';
-    for (const c of [fluss, erkl]) { const i = document.createElement('img'); i.src = c.toDataURL(); i.style.cssText = 'width:100%;display:block;margin-bottom:10px;border:1px solid #ddd'; el.appendChild(i); }
+    const i = document.createElement('img'); i.src = fluss.toDataURL(); i.style.cssText = 'width:100%;display:block;margin-bottom:10px;border:1px solid #ddd'; el.appendChild(i);
+    el.insertAdjacentHTML('beforeend', R2.diagramm.erklaerungHtml());
     ctx.zeigeEbene(el);
   }, { immer: true });
   function oeffneProtokoll() {
@@ -662,6 +663,23 @@ function aufbauen(ctx) {
     const g = geraet();
     R2.protokoll.oeffne(ctx, g, {
       beiDruck() {
+        // Unnötige Messungen: Hand 1 kommt und erklärt es, das Pult bleibt zu, das Protokoll bleibt ausgefüllt
+        const daten = ctx.fortschritt.lesen('r2_prot_' + g.id, {});
+        const zuviel = R2.protokoll.unnoetig(g, daten);
+        if (zuviel.length) {
+          statistik.gruende['Unnötige Messung eingetragen'] = (statistik.gruende['Unnötige Messung eingetragen'] || 0) + 1;
+          ctx.fortschritt.schreiben('r2_statistik', statistik);
+          ctx.schliesseEbene();
+          if (ctx.panelOffen()) ctx.schliessePanel();
+          const liste = zuviel.map(m => `<li>Zeile ${m.nr}: ${R2.protokoll.MESS_NAME[m.k]}</li>`).join('');
+          const gruppe = g.loesung.folge.some(s => Array.isArray(s) && s.filter(k => R2.protokoll.messungen(daten).some(m => m.k === k)).length > 1);
+          handErklaert(`<h2>Hand 1 hat eine Frage zu deinem Protokoll</h2>
+            <p>Du hast Messungen eingetragen, die bei diesem Gerät nicht nötig sind:</p><ul>${liste}</ul>
+            ${gruppe ? '<p>Wo das Ablaufdiagramm zwei Messungen zur Wahl stellt, reicht eine davon.</p>' : ''}
+            <p>Dein Protokoll bleibt so, wie du es ausgefüllt hast. Nimm die überflüssigen Messungen heraus: Stell die Auswahl auf „bitte wählen“ und leere die Felder der Zeile.</p>
+            <p>Im Protokoll stehen nur die Messungen aus dem Ablaufdiagramm, und zwar in seiner Reihenfolge: oben die erste Messung, darunter die nächste. Speichere das Protokoll danach noch einmal, dann öffnen sich die Abdeckungen am Pult.</p>`);
+          return;
+        }
         ctx.fortschritt.schreiben('r2_frei_' + g.id, true);
         melde('Protokoll gespeichert. Die Abdeckungen am Pult sind offen.', 5);
       },
@@ -777,6 +795,40 @@ function aufbauen(ctx) {
   }
 
   // Ein Wichtel reißt der Figur das Protokoll aus der Hand und haut es ihr auf den Kopf
+  // Hand 1 kommt von ihrem Platz zur Spielfigur, erklärt etwas im Fenster und geht danach zurück
+  async function handErklaert(inhalt) {
+    const sp = ctx.spieler;
+    ctx.steuerung(false);
+    const w = wichtel[0];
+    const heim = w.position.clone().setY(0);
+    const vorBand = new THREE.Vector3(heim.x, 0, PRUEFPLATZ.z - 1.4);
+    const hinterBand = new THREE.Vector3(heim.x, 0, PRUEFPLATZ.z + 1.4);
+    const richt = new THREE.Vector3(hinterBand.x - sp.x, 0, hinterBand.z - sp.z);
+    if (richt.lengthSq() < 0.01) richt.set(0, 0, -1);
+    richt.normalize();
+    const ziel = new THREE.Vector3(sp.x + richt.x * 1.1, 0, sp.z + richt.z * 1.1);
+    sp.richtung = Math.atan2(richt.x, richt.z);
+    const lauf = (a, b, hopsen = false) => {
+      w.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+      return tween(a.distanceTo(b) / 4.5 + 0.01, (p, dt) => {
+        w.position.lerpVectors(a, b, p); w.position.y = hopsen ? Math.sin(p * Math.PI) * 1.4 : 0;
+        laufAnim(w, dt, 2.8);
+      });
+    };
+    await lauf(heim, vorBand); await lauf(vorBand, hinterBand, true); await lauf(hinterBand, ziel);
+    stehAnim(w);
+    w.rotation.y = Math.atan2(sp.x - w.position.x, sp.z - w.position.z);
+    w.userData.armR.rotation.x = -1.4;                 // zeigt auf das Klemmbrett
+    await warte(0.3);
+    ctx.steuerung(true);
+    ctx.zeigePanel(inhalt, async () => {
+      w.userData.armR.rotation.x = 0;
+      const a = w.position.clone().setY(0);
+      await lauf(a, hinterBand); await lauf(hinterBand, vorBand, true); await lauf(vorBand, heim);
+      w.position.y = 0; w.rotation.y = 0; stehAnim(w);
+    });
+  }
+
   async function protokollSchelte() {
     const sp = ctx.spieler;
     const { kopf, gesicht } = ctx.figur;

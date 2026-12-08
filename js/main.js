@@ -75,6 +75,7 @@ addEventListener('keydown', e => {
   if (panelOffen) { if (e.key === 'Escape') schliessePanel(); return; }
   tasten.add(e.code);
   if (gesperrt) return;
+  if (/^(Key[WASD]|Arrow)/.test(e.code)) mausFangen();
   if (e.code === 'KeyE') benutze();
   for (const f of tastenAktionen[e.code] || []) f();
   if (e.code === 'Space') e.preventDefault();
@@ -83,11 +84,28 @@ addEventListener('keyup', e => tasten.delete(e.code));
 // Fenster verliert den Fokus (z. B. Alt+Tab): losgelassene Tasten kommen nicht mehr an, also alle freigeben
 addEventListener('blur', () => tasten.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden) tasten.clear(); });
+// Kamera: Die Maus dreht die Kamera ohne gedrückte Taste (Pointer Lock, Esc gibt die Maus frei).
+// Gefangen wird sie beim Klick ins Bild oder beim Loslaufen. Finger und Stift drehen weiter per Ziehen.
 let ziehen = null;
-renderer.domElement.addEventListener('pointerdown', e => { ziehen = { x: e.clientX, y: e.clientY }; });
+const mausGefangen = () => document.pointerLockElement === renderer.domElement;
+function mausFangen() {
+  if (mausGefangen() || panelOffen || ebeneOffen || gesperrt) return;
+  try { const p = renderer.domElement.requestPointerLock?.(); p?.catch?.(() => {}); } catch (_) {}
+}
+function mausFreigeben() { if (mausGefangen()) document.exitPointerLock(); }
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') mausFangen();
+  ziehen = { x: e.clientX, y: e.clientY };
+});
 addEventListener('pointerup', () => { ziehen = null; });
 addEventListener('pointermove', e => {
-  if (!ziehen || panelOffen || ebeneOffen) return;
+  if (panelOffen || ebeneOffen) return;
+  if (mausGefangen()) {
+    kamYaw -= e.movementX * 0.004;
+    kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + e.movementY * 0.003));
+    return;
+  }
+  if (!ziehen) return;
   kamYaw -= (e.clientX - ziehen.x) * 0.006;
   kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + (e.clientY - ziehen.y) * 0.004));
   ziehen = { x: e.clientX, y: e.clientY };
@@ -99,6 +117,7 @@ const panel = document.getElementById('panel');
 const panelInhalt = document.getElementById('panelInhalt');
 let panelBeimSchliessen = null;
 function zeigePanel(html, beimSchliessen = null, { breit = false } = {}) {
+  mausFreigeben();
   panel.classList.toggle('breit', breit);
   if (panelOffen && panelBeimSchliessen) { const f = panelBeimSchliessen; panelBeimSchliessen = null; f(); }
   panelInhalt.innerHTML = '';
@@ -120,6 +139,7 @@ const ebene = document.getElementById('ebene');
 const ebeneInhalt = document.getElementById('ebeneInhalt');
 let ebeneOffen = false, ebeneBeimSchliessen = null;
 function zeigeEbene(el, beimSchliessen = null) {
+  mausFreigeben();
   if (ebeneOffen) schliesseEbene();
   ebeneInhalt.innerHTML = '';
   ebeneInhalt.appendChild(el);
