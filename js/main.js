@@ -62,9 +62,11 @@ const tastenAktionen = {};   // code -> [fn], von Räumen über ctx.taste() ange
 const jedesBildListe = [];   // fn(dt), von Räumen über ctx.jedesBild() angemeldet
 let kamYaw = 0, kamPitch = 0.45, kamAbstand = 7;
 let panelOffen = false;
+let gesperrt = false;          // Steuerung während Zwischensequenzen aus
 addEventListener('keydown', e => {
   if (panelOffen) { if (e.key === 'Escape') schliessePanel(); return; }
   tasten.add(e.code);
+  if (gesperrt) return;
   if (e.code === 'KeyE') benutze();
   for (const f of tastenAktionen[e.code] || []) f();
   if (e.code === 'Space') e.preventDefault();
@@ -151,7 +153,9 @@ function erstelleCtx(raum) {
     sperre(x1, z1, x2, z2, hoehe = 99) { welt.kollider.push({ x1, x2, z1, z2, y2: hoehe }); },
     taste(code, f) { (tastenAktionen[code] ||= []).push(f); },
     jedesBild(f) { jedesBildListe.push(f); },
-    spieler, haende: { links: armL, rechts: armR },
+    spieler, haende: { links: armL, rechts: armR }, figur: { gruppe: figur, kopf, gesicht },
+    // Steuerung für Zwischensequenzen sperren (an = false) und wieder freigeben (an = true)
+    steuerung(an) { gesperrt = !an; if (!an) tasten.clear(); },
     ortVon, kameraHindernisse: welt.kameraHindernisse,
     zeigePanel, schliessePanel, panelOffen: () => panelOffen,
   };
@@ -201,6 +205,7 @@ function schritt(dt) {
   if (tasten.has('KeyS')) vor -= 1;
   if (tasten.has('KeyA')) seit -= 1;
   if (tasten.has('KeyD')) seit += 1;
+  if (gesperrt) { vor = 0; seit = 0; }
   const laeuft = vor !== 0 || seit !== 0;
   if (laeuft) {
     const len = Math.hypot(vor, seit);
@@ -218,7 +223,7 @@ function schritt(dt) {
   }
   // Springen und Schwerkraft
   const boden = bodenhoehe(spieler.x, spieler.z, spieler.y);
-  if (tasten.has('Space') && spieler.y <= boden + 0.001) spieler.vy = SPRUNG;
+  if (!gesperrt && tasten.has('Space') && spieler.y <= boden + 0.001) spieler.vy = SPRUNG;
   spieler.vy -= GRAVITATION * dt;
   spieler.y += spieler.vy * dt;
   if (spieler.y < boden) { spieler.y = boden; spieler.vy = 0; }

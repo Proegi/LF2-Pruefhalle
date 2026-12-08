@@ -83,6 +83,8 @@ Jede Raumdatei registriert sich mit `window.LF2.raeume.<raumId> = { aufbauen };`
 - `ctx.spieler` (Position), `ctx.haende.links/rechts` (Arme der Figur, `userData.halten` hält den Arm fest), `ctx.ortVon(x, z)`, `ctx.panelOffen()`
 - `ctx.zeigePanel(inhalt, beimSchliessen, { breit: true })` für ein breites Fenster
 
+Prüfhalle: Taste B (Debug) füllt die Prüfung des Geräts auf dem Prüfplatz komplett und richtig aus und gibt das Pult frei. Bei fehlerfreien Geräten zählt Grün nur, wenn das Protokoll vollständig und richtig ist (Musterlösung je Gerät in `loesung` in `js/raum2/geraete.js`, Prüfung in `js/raum2/protokoll.js`). Neue Geräte brauchen deshalb immer einen `loesung`-Eintrag.
+
 Für Tests in der Browserkonsole: `LF2.spiel.spieler` (Position setzen), `LF2.spiel.kamera(yaw, pitch, abstand)`, `LF2.spiel.benutze()`.
 
 Ein Raum gilt als geschafft, wenn er `ctx.fortschritt.erledigt('<raumId>')` aufruft.

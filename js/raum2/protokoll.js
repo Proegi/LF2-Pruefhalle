@@ -136,6 +136,63 @@ function oeffne(ctx, g, { beiDruck }) {
   ctx.zeigePanel(el, null, { breit: true });
 }
 
+// ---------- Musterlösung: ausfüllen und prüfen ----------
+const MEHR_IST_GUT = { riso: true };            // Isolationswiderstand: Messwert muss größer sein
+const komma = (v) => String(v).replace('.', ',');
+function zahlAus(text) {
+  if (text == null) return NaN;
+  const m = String(text).replace(/\s/g, '').replace(',', '.').match(/-?\d+(\.\d+)?/);
+  return m ? parseFloat(m[0]) : NaN;
+}
+const gleich = (a, b) => Math.abs(a - b) <= Math.max(0.011, Math.abs(b) * 0.01);
+function istIO(key, mw, gw) { return MEHR_IST_GUT[key] ? mw > gw : mw < gw; }
+
+// Liefert ein vollständig und richtig ausgefülltes Protokoll
+function musterDaten(g) {
+  const l = g.loesung, d = {};
+  d.pruefart = g.anlass;
+  d.sk = String(g.sk);
+  for (const [k] of SICHT) d['s_' + k] = g.sicht[k] ? 'io' : 'nio';
+  const keys = [...l.pflicht, ...l.wahl.map(gr => gr[0])];
+  const sichtOk = Object.values(g.sicht).every(Boolean);
+  for (const k of (sichtOk ? keys : Object.keys(l.soll))) {
+    const s = l.soll[k];
+    d['m_' + k + '_gw'] = komma(s.gw);
+    d['m_' + k + '_mw'] = komma(s.mw[0]);
+    d['m_' + k + '_e'] = istIO(k, s.mw[0], s.gw) ? 'io' : 'nio';
+  }
+  d.ergebnis = g.defekt ? 'maengel' : 'keine';
+  if (g.defekt) d.maengel = g.grund;
+  return d;
+}
+
+// Prüft ein ausgefülltes Protokoll gegen die Musterlösung. Rückgabe: Liste der Fehler (leer = richtig)
+function pruefe(g, d) {
+  const l = g.loesung, f = [];
+  if (d.pruefart !== g.anlass) f.push('Prüfanlass');
+  if (d.sk !== String(g.sk)) f.push('Schutzklasse');
+  for (const [k, t] of SICHT) if (d['s_' + k] !== (g.sicht[k] ? 'io' : 'nio')) f.push('Sichtprüfung: ' + t);
+  const sichtOk = Object.values(g.sicht).every(Boolean);
+  const ausgefuellt = (k) => (d['m_' + k + '_mw'] || '').trim() !== '';
+  if (sichtOk) {
+    for (const k of l.pflicht) if (!ausgefuellt(k)) f.push('Messung fehlt: ' + k);
+    for (const gr of l.wahl) if (!gr.some(ausgefuellt)) f.push('Messung fehlt: ' + gr.join(' oder '));
+  }
+  for (const [k] of MESS) {
+    if (!ausgefuellt(k)) continue;
+    const s = l.soll[k];
+    if (!s) { f.push('Messung passt nicht zum Gerät: ' + k); continue; }
+    const gw = zahlAus(d['m_' + k + '_gw']), mw = zahlAus(d['m_' + k + '_mw']);
+    if (!gleich(gw, s.gw)) f.push('Grenzwert: ' + k);
+    if (!s.mw.some(v => gleich(mw, v))) f.push('Messwert: ' + k);
+    const soll = istIO(k, isNaN(mw) ? s.mw[0] : mw, s.gw) ? 'io' : 'nio';
+    if (d['m_' + k + '_e'] !== soll) f.push('Bewertung: ' + k);
+  }
+  if (d.ergebnis !== (g.defekt ? 'maengel' : 'keine')) f.push('Prüfergebnis');
+  if (g.defekt && !(d.maengel || '').trim()) f.push('Mängel nicht beschrieben');
+  return f;
+}
+
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { protokoll: { oeffne, html } });
+Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe } });
 })();

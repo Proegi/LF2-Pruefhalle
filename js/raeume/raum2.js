@@ -434,6 +434,17 @@ function aufbauen(ctx) {
     } });
   });
 
+  // Debug: B füllt die aktuelle Prüfung komplett und richtig aus
+  ctx.taste('KeyB', () => {
+    if (ctx.panelOffen()) return;
+    if (phase !== 'bereit') { melde('Debug: Gerade steht kein Gerät auf dem Prüfplatz.'); return; }
+    const g = geraet();
+    ctx.fortschritt.schreiben('r2_prot_' + g.id, R2.protokoll.musterDaten(g));
+    ctx.fortschritt.schreiben('r2_frei_' + g.id, true);
+    hatMessgeraet = hatKlemmbrett = true; ausruestung();
+    melde(`Debug: Prüfung und Protokoll ausgefüllt, Pult frei. Richtig ist ${g.defekt ? 'Rot' : 'Grün'}.`, 5);
+  });
+
   ctx.interaktion({ x: PULT.x, z: PULT.z + 1.2, reichweite: 1.6,
     aktiv: () => phase === 'bereit',
     titel: () => frei() ? 'Entscheiden: grün oder rot' : 'Pult gesperrt',
@@ -459,6 +470,17 @@ function aufbauen(ctx) {
     phase = 'auswertung';
     const richtig = besteht === !g.defekt;
     await druecke(besteht ? knopfG : knopfR);
+    // Fehlerfreies Gerät abgenommen: zusätzlich muss das Protokoll vollständig und richtig sein
+    if (besteht && !g.defekt) {
+      const fehler = R2.protokoll.pruefe(g, ctx.fortschritt.lesen('r2_prot_' + g.id, {}));
+      if (fehler.length) {
+        console.info('Prüfprotokoll fehlerhaft:', fehler);
+        ctx.fortschritt.schreiben('r2_frei_' + g.id, false);
+        await protokollSchelte();
+        phase = 'bereit';
+        return;
+      }
+    }
     sirene(richtig ? 'gruen' : 'rot', richtig ? 7 : 9);
     aktuell.modell.setzeBetrieb(false);
     if (besteht) await wichtelAblauf(g.defekt); else await katapultAblauf();
@@ -482,6 +504,82 @@ function aufbauen(ctx) {
     }
     await warte(1.0);
     liefereAn();
+  }
+
+  // Ein Wichtel reißt der Figur das Protokoll aus der Hand und haut es ihr auf den Kopf
+  async function protokollSchelte() {
+    const sp = ctx.spieler;
+    const { kopf, gesicht } = ctx.figur;
+    ctx.steuerung(false);
+    const start = new THREE.Vector3(-6, 0, -1.5);                 // aus dem Flur durch die Hallentür
+    const richt = new THREE.Vector3(start.x - sp.x, 0, start.z - sp.z).normalize();
+    const ziel = new THREE.Vector3(sp.x + richt.x * 0.95, 0, sp.z + richt.z * 0.95);
+    sp.richtung = Math.atan2(richt.x, richt.z);
+    const w = baueWichtel();
+    w.position.copy(start);
+    w.rotation.y = Math.atan2(ziel.x - start.x, ziel.z - start.z);
+    // Klemmbrett: aus der Hand der Figur, sonst bringt der Wichtel eins von der Wand mit
+    const kb = baueKlemmbrett(); kb.scale.setScalar(0.8); G.add(kb);
+    const hand = () => w.position.clone().add(new THREE.Vector3(0, 0.55, 0)).addScaledVector(richt, -0.2);
+    const hatteKB = hatKlemmbrett;
+    kb.visible = !hatteKB;
+    const weg = start.distanceTo(ziel);
+    await tween(weg / 4.5, (p, dt) => {
+      w.position.lerpVectors(start, ziel, p); laufAnim(w, dt, 2.8);
+      kb.position.copy(hand()); kb.rotation.set(0, w.rotation.y, 0);
+    });
+    stehAnim(w);
+    w.rotation.y = Math.atan2(sp.x - w.position.x, sp.z - w.position.z);
+    await warte(0.25);
+    if (hatteKB) {
+      const von = handKB.getWorldPosition(new THREE.Vector3());
+      hatKlemmbrett = false; ausruestung(); wandKB.visible = false;
+      kb.visible = true;
+      await tween(0.25, p => { kb.position.lerpVectors(von, hand(), glatt(p)); });
+    }
+    // hochspringen und zuschlagen
+    const kopfOben = new THREE.Vector3(sp.x, sp.y + 2.13, sp.z);
+    await tween(0.35, p => {
+      w.position.y = Math.sin(p * Math.PI / 2) * 1.3;
+      kb.position.copy(w.position).add(new THREE.Vector3(0, 1.55, 0));
+      kb.rotation.set(0.6 * p, w.rotation.y, 0);
+    });
+    const oben = kb.position.clone();
+    await tween(0.12, p => {
+      kb.position.lerpVectors(oben, kopfOben, p);
+      kb.rotation.set(0.6 - (Math.PI / 2 + 0.6) * p, w.rotation.y, 0);
+    });
+    const k0 = kopf.position.y, g0 = gesicht.position.y;
+    kopf.scale.y = 0.6; kopf.position.y = k0 - 0.1; gesicht.position.y = g0 - 0.1;
+    await tween(0.35, p => { w.position.y = 1.3 * (1 - p * p); });
+    // Sternchen kreisen über dem Kopf
+    const form = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 0.08 : 0.2, a = i * Math.PI / 5 - Math.PI / 2;
+      i ? form.lineTo(Math.cos(a) * r, Math.sin(a) * r) : form.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const sterne = new THREE.Group(); sterne.position.set(sp.x, sp.y + 2.45, sp.z); G.add(sterne);
+    for (let i = 0; i < 5; i++) {
+      const s = new THREE.Mesh(new THREE.ShapeGeometry(form), new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.DoubleSide }));
+      const a = i * Math.PI * 2 / 5; s.position.set(Math.cos(a) * 0.55, 0, Math.sin(a) * 0.55); sterne.add(s);
+    }
+    await tween(2.2, (p, dt) => {
+      sterne.rotation.y += dt * 5;
+      sterne.children.forEach((s, i) => { s.rotation.y -= dt * 5; s.position.y = Math.sin(p * 20 + i) * 0.05; });
+    });
+    G.remove(sterne);
+    // Kopf richten, Klemmbrett zurück in die Hand
+    await tween(0.3, p => { kopf.scale.y = 0.6 + 0.4 * p; kopf.position.y = k0 - 0.1 * (1 - p); gesicht.position.y = g0 - 0.1 * (1 - p); });
+    const kv = kb.position.clone();
+    await tween(0.3, p => { kb.position.lerpVectors(kv, handKB.getWorldPosition(new THREE.Vector3()), p); });
+    G.remove(kb);
+    hatKlemmbrett = true; ausruestung();
+    melde('Prüfprotokoll bitte neu ausfüllen. Und zwar sauber!', 6);
+    ctx.steuerung(true);
+    // Wichtel verschwindet wieder durch die Hallentür
+    const wv = w.position.clone();
+    w.rotation.y = Math.atan2(start.x - wv.x, start.z - wv.z);
+    tween(wv.distanceTo(start) / 4.5, (p, dt) => { w.position.lerpVectors(wv, start, p); laufAnim(w, dt, 2.8); if (p >= 1) G.remove(w); });
   }
 
   async function katapultAblauf() {
