@@ -13,7 +13,7 @@ const DICKE = 0.3;
 const RAEUME = [
   { id: 'start', name: 'Startraum',  farbe: 0x8fd18f, x1: -10, x2: 10,  z1: 3,   z2: 21, tuer: { x: 0,   z: 3 } },
   { id: 'raum1', name: 'Raum 1',     farbe: 0x7fb2e5, x1: -36, x2: -10, z1: 3,   z2: 27, tuer: { x: -23, z: 3 } },
-  { id: 'raum2', name: 'Prüfhalle',  farbe: 0xb9b9b4, schildfarbe: 0x004993, x1: -36, x2: 0,   z1: -31, z2: -3, tuer: { x: -6,  z: -3 } },
+  { id: 'raum2', name: 'Prüfhalle',  farbe: 0xb9b9b4, schildfarbe: 0x004993, x1: -36, x2: 0,   z1: -26, z2: -3, tuer: { x: -6,  z: -3 } },
   { id: 'raum3', name: 'Raum 3',     farbe: 0xc39be0, x1: 0,   x2: 36,  z1: -31, z2: -3, tuer: { x: 6,   z: -3 } },
 ];
 const FLUR = { id: 'flur', name: 'Flur', farbe: 0xd0d0d0, x1: -36, x2: 36, z1: -3, z2: 3 };
@@ -21,9 +21,9 @@ const FLUR = { id: 'flur', name: 'Flur', farbe: 0xd0d0d0, x1: -36, x2: 36, z1: -
 // Zusätzliche Öffnungen (Fenster, Klappen) je Wand: Schlüssel 'x1,z1,x2,z2'
 // m = Mitte entlang der Wand, b = Breite, u = Unterkante, o = Oberkante, sperre = für Spieler nicht passierbar
 const OEFFNUNGEN = {
-  '-36,-31,0,-31':  [{ m: -7, b: 4, u: 1.8, o: 4.3 }],                       // Fenster Prüfhalle (Katapult)
-  '-36,-31,-36,-3': [{ m: -20, b: 2.4, u: 0.6, o: 2.6 },                      // Anlieferklappe Förderband
-                     { m: -27, b: 1.6, u: 0, o: 1.4, sperre: true }],         // Wichteltür
+  '-36,-26,0,-26':  [{ m: -7, b: 4, u: 1.8, o: 4.3 },                        // Fenster Prüfhalle (Katapult)
+                     { m: -12, b: 1.6, u: 0, o: 1.4, sperre: true }],         // Wichteltür
+  '-36,-26,-36,-3': [{ m: -20, b: 2.4, u: 0.6, o: 2.6 }],                     // Anlieferklappe Förderband
 };
 
 function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
@@ -108,9 +108,9 @@ function baueWelt(szene) {
   wand(welt, -36, -3, -36, 3, [], W);
   wand(welt, 36, -3, 36, 3, [], W);
   // Prüfhalle und Raum 3
-  wand(welt, -36, -31, 0, -31, [], W);
+  wand(welt, -36, -26, 0, -26, [], W);
   wand(welt, 0, -31, 36, -31, [], W);
-  wand(welt, -36, -31, -36, -3, [], W);
+  wand(welt, -36, -26, -36, -3, [], W);
   wand(welt, 0, -31, 0, -3, [], W);
   wand(welt, 36, -31, 36, -3, [], W);
   // Raum 1

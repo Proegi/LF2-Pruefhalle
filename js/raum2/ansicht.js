@@ -18,9 +18,23 @@ const CSS = `
 #panel .gv-box button{background:#004993;color:#fff;border:0;border-radius:5px;padding:6px 8px;margin:2px 2px 2px 0;font-size:12px;cursor:pointer}
 #panel .gv-box button.an{background:#f39100;color:#000}
 #panel .gv-box button.aus{background:#888}
+.gv-wie summary{cursor:pointer;font-weight:600;padding:3px 0}
+.gv-wie details{border-top:1px solid #eee}
+.gv-wie details p{margin:2px 0 6px;line-height:1.35}
+.gv-wie>details>summary{font-size:14px;color:#004993}
 .gv-ohne{background:#fff4d6;border:1px solid #f39100;border-radius:6px;padding:10px;font-size:13px}
 @media (max-width:900px){.gv{grid-template-columns:1fr}}
 `;
+
+// Kurzanleitung zum Prüfgerät (aufklappbar)
+const WIE_MESSE_ICH = `<div class="gv-box gv-wie"><details><summary>Wie messe ich?</summary>
+  <details><summary>Prüfgerät bedienen</summary><p>Schließ den Prüfling an: Prüfsteckdose am Prüfgerät oder Netzsteckdose hinter dem Prüfplatz. Leg bei Bedarf die Prüfspitze an, indem du am Gerät auf die Stelle klickst. Stell den Drehschalter auf die Messung und drück START. Lies den Wert ab und trag ihn ins Protokoll ein (Tab).</p></details>
+  <details><summary>R-PE Schutzleiterwiderstand</summary><p>Stecker in die Prüfsteckdose. Prüfspitze an blankes Metall, das mit dem Schutzleiter verbunden ist, zum Beispiel an die Erdungsschraube. Drehschalter auf R-PE, START.</p></details>
+  <details><summary>R-ISO Isolationswiderstand</summary><p>Stecker in die Prüfsteckdose, Gerät einschalten. Schutzklasse I: ohne Prüfspitze. Schutzklasse II und III: Prüfspitze an berührbares Metall. Drehschalter auf R-ISO, START.</p></details>
+  <details><summary>I-EA Ersatzableitstrom</summary><p>Aufbau wie bei R-ISO: Stecker in die Prüfsteckdose, Gerät einschalten, bei Schutzklasse II Prüfspitze an berührbares Metall. Drehschalter auf I-EA, START.</p></details>
+  <details><summary>I-ABL Schutzleiterstrom</summary><p>Stecker in die Netzsteckdose, Gerät einschalten. Prüfspitze abnehmen. Drehschalter auf I-ABL, START. Das Gerät läuft dabei mit Netzspannung.</p></details>
+  <details><summary>I-ABL Berührungsstrom</summary><p>Stecker in die Netzsteckdose, Gerät einschalten. Prüfspitze an berührbares Metall, das nicht mit dem Schutzleiter verbunden ist. Drehschalter auf I-ABL, START.</p></details>
+</details></div>`;
 
 function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   const R2 = window.LF2.r2;
@@ -32,7 +46,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   el.innerHTML = `
     <div class="gv-bild">
       <div class="gv-info"><b>${g.name}</b><ul>${g.info.map(i => `<li>${i}</li>`).join('')}</ul></div>
-      <div class="gv-hilfe">Ziehen: drehen · Mausrad: zoomen · Klick: Teil benutzen</div>
+      <div class="gv-hilfe">Ziehen: drehen · Stecker ziehen: einstecken · Mausrad: zoomen · Klick: Teil benutzen</div>
       <div class="gv-tipp"></div>
       <div class="gv-status"></div>
     </div>
@@ -51,12 +65,19 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   szene.add(new THREE.HemisphereLight(0xffffff, 0x777788, 2.4));
   const licht = new THREE.DirectionalLight(0xffffff, 1.4); licht.position.set(2, 4, 3); szene.add(licht);
   const licht2 = new THREE.DirectionalLight(0xffffff, 0.6); licht2.position.set(-3, 2, -3); szene.add(licht2);
-  const teller = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.04, 48), new THREE.MeshLambertMaterial({ color: 0x5a6a5a }));
+  const teller = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.04, 48), new THREE.MeshLambertMaterial({ color: 0x5a6a5a }));
   teller.position.y = -0.02; szene.add(teller);
   const modell = R2.baueModell(g);
   szene.add(modell.gruppe);
   const kam = new THREE.PerspectiveCamera(40, 1, 0.05, 50);
-  let yaw = 0.6, pitch = 0.35, abstand = 2.4;
+  let yaw = 0.6, pitch = 0.35, abstand = 2.8;
+  // Prüfgerät (nur wenn dabei) liegt rechts neben dem Prüfling, Netzsteckdose steht dahinter
+  const V = R2.verkabelung;
+  const pg = V.baueMessgeraetLiegend(); pg.position.copy(V.LAGE.pg); pg.rotation.y = -0.3; pg.visible = hatMessgeraet; szene.add(pg);
+  const dose = V.baueNetzdose(); dose.position.copy(V.LAGE.dose); szene.add(dose);
+  const staender = new THREE.Mesh(new THREE.BoxGeometry(0.06, V.LAGE.dose.y - 0.08, 0.06), new THREE.MeshLambertMaterial({ color: 0x8a9099 }));
+  staender.position.set(V.LAGE.dose.x, (V.LAGE.dose.y - 0.08) / 2, V.LAGE.dose.z - 0.02); szene.add(staender);
+  const verk = V.verkabelung(szene, modell, pg, dose);
   const ziel = new THREE.Vector3(0, 0.3, 0);
 
   // Prüfspitze: rote Spitze mit Leitung nach oben
@@ -88,12 +109,63 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
     const r = renderer.domElement.getBoundingClientRect();
     const p = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(p, kam);
-    return ray.intersectObjects(modell.gruppe.children, true).find(t => t.object.userData.teil);
+    const sichtbar = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    return ray.intersectObjects(modell.gruppe.children, true).find(t => t.object.userData.teil && sichtbar(t.object));
   }
   let zug = null;
   const cv = renderer.domElement;
-  cv.addEventListener('pointerdown', e => { zug = { x: e.clientX, y: e.clientY, weg: 0 }; cv.setPointerCapture(e.pointerId); });
+  // ---------- Netzstecker per Drag and Drop ----------
+  const strahlVon = (e) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), kam);
+  };
+  const sichtbarKette = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+  const steckerVon = (o) => { for (; o; o = o.parent) if (o.userData.steckerGruppe) return o; return null; };
+  function steckerTreffer(e) {
+    strahlVon(e);
+    const t = ray.intersectObjects(szene.children, true).find(h => sichtbarKette(h.object) && h.object !== teller);
+    return t && steckerVon(t.object) ? t : null;
+  }
+  // Ziel unter dem Mauszeiger: 'pruefdose' (Prüfgerät), 'netz' (Netzsteckdose) oder null
+  function zielVon(e) {
+    strahlVon(e);
+    const ziele = [dose, staender, ...(hatMessgeraet ? [pg] : [])];
+    const t = ray.intersectObjects(ziele, true)[0];
+    if (!t) return null;
+    let o = t.object; for (; o && o !== pg && o !== dose && o !== staender; o = o.parent);
+    return o === pg ? 'pruefdose' : 'netz';
+  }
+  const info = modell.gruppe.userData.stecker;
+  // für Tests: Bildschirmposition eines Objekts
+  window.LF2.r2.ansichtTest = { bildpunkt(o) { const p = o.getWorldPosition(new THREE.Vector3()).project(kam); const r = cv.getBoundingClientRect(); return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height]; }, info, pg, dose };
+  let ziehStecker = null;   // { start: Position, kabel }
+  const ebeneZieh = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.12);
+  function steckerZiehen(e) {
+    strahlVon(e);
+    const p = new THREE.Vector3();
+    const ziel = zielVon(e);
+    if (!ray.ray.intersectPlane(ebeneZieh, p)) return;
+    if (ziel) { const t = ray.intersectObjects([ziel === 'netz' ? dose : pg], true)[0]; if (t) p.copy(t.point).add(new THREE.Vector3(0, 0.08, 0)); }
+    info.gruppe.position.copy(p);
+    info.gruppe.rotation.set(0, 0, 0.6);
+    if (ziehStecker.kabel) { szene.remove(ziehStecker.kabel); ziehStecker.kabel.geometry.dispose(); }
+    const a = ziehStecker.start.clone(), m = a.clone().lerp(p, 0.5); m.y = Math.min(a.y, p.y) - 0.03;
+    ziehStecker.kabel = V.kabel(szene, [a, m, p.clone()], 0x111111, info.art === 'dc' ? 0.01 : 0.016);
+    status(ziel === 'netz' ? 'Loslassen: in die Netzsteckdose' : ziel === 'pruefdose' ? 'Loslassen: in die Prüfsteckdose am Prüfgerät' : 'Zieh den Stecker auf die Netzsteckdose oder auf das Prüfgerät.');
+  }
+
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId);
+    if (info && steckerTreffer(e)) {
+      verk.weg();
+      ziehStecker = { start: info.gruppe.getWorldPosition(new THREE.Vector3()), pos: info.gruppe.position.clone(), rot: info.gruppe.rotation.clone(), kabel: null, x: e.clientX, y: e.clientY, weg: 0 };
+      tipp.style.display = 'none';
+      return;
+    }
+    zug = { x: e.clientX, y: e.clientY, weg: 0 };
+  });
   cv.addEventListener('pointermove', e => {
+    if (ziehStecker) { ziehStecker.weg += Math.abs(e.clientX - ziehStecker.x) + Math.abs(e.clientY - ziehStecker.y); ziehStecker.x = e.clientX; ziehStecker.y = e.clientY; if (ziehStecker.weg > 4) steckerZiehen(e); return; }
     if (zug) {
       const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
       zug.weg += Math.abs(dx) + Math.abs(dy);
@@ -103,18 +175,33 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
       return;
     }
     const t = treffer(e);
-    if (t) {
+    const st = !t && info && steckerTreffer(e);
+    if (st) {
       const r = bild.getBoundingClientRect();
-      tipp.textContent = t.object.userData.name; tipp.style.display = 'block';
+      tipp.textContent = 'Netzstecker: ziehen zum Ein- oder Ausstecken'; tipp.style.display = 'block';
+      tipp.style.left = (e.clientX - r.left + 14) + 'px'; tipp.style.top = (e.clientY - r.top + 10) + 'px';
+    } else if (t) {
+      const r = bild.getBoundingClientRect();
+      tipp.textContent = t.object.userData.name + (steckerVon(t.object) ? '. Ziehen: Stecker ein- oder ausstecken' : ''); tipp.style.display = 'block';
       tipp.style.left = (e.clientX - r.left + 14) + 'px'; tipp.style.top = (e.clientY - r.top + 10) + 'px';
     } else tipp.style.display = 'none';
   });
   cv.addEventListener('pointerup', e => {
+    if (ziehStecker) {
+      const ziel = zielVon(e);
+      if (ziehStecker.kabel) { szene.remove(ziehStecker.kabel); ziehStecker.kabel.geometry.dispose(); }
+      info.gruppe.position.copy(ziehStecker.pos); info.gruppe.rotation.copy(ziehStecker.rot);
+      const nurKlick = ziehStecker.weg <= 4;
+      ziehStecker = null;
+      if (nurKlick) { aktualisiere(); klick(e); return; }
+      stecke(ziel || 'aus');
+      return;
+    }
     const war = zug; zug = null;
     if (war && war.weg < 5) klick(e);
   });
   cv.addEventListener('pointerleave', () => { tipp.style.display = 'none'; });
-  cv.addEventListener('wheel', e => { e.preventDefault(); abstand = Math.min(4.5, Math.max(0.7, abstand + e.deltaY * 0.0015)); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); abstand = Math.min(5.5, Math.max(0.7, abstand + e.deltaY * 0.0015)); }, { passive: false });
 
   function klick(e) {
     const t = treffer(e);
@@ -139,6 +226,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   }
 
   // ---------- rechte Spalte ----------
+  rechts.insertAdjacentHTML('beforeend', WIE_MESSE_ICH);
   let bedien = null;
   if (hatMessgeraet) {
     const mgBox = document.createElement('div'); rechts.appendChild(mgBox);
@@ -148,7 +236,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   }
   const anschluss = document.createElement('div');
   anschluss.className = 'gv-box';
-  anschluss.innerHTML = `<h4>Netzstecker des Prüflings</h4>
+  anschluss.innerHTML = `<h4>Netzstecker des Prüflings</h4><div style="margin-bottom:4px;color:#545454">Zieh den Stecker im Bild auf die Netzsteckdose oder auf das Prüfgerät, oder nimm die Knöpfe.</div>
     <button type="button" data-s="pruefdose">In die Prüfsteckdose</button>
     <button type="button" data-s="netz">In die Netzsteckdose</button>
     <button type="button" data-s="aus">Ausstecken</button>
@@ -156,21 +244,22 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
     <div class="sondeText"></div>
     <button type="button" class="sondeWeg">Prüfspitze abnehmen</button>`;
   rechts.appendChild(anschluss);
-  anschluss.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
-    const ziel = b.dataset.s;
-    if (ziel === 'netz' && g.sk === 3) { status('Der Hohlstecker passt nicht in die Netzsteckdose. Das Gerät wird über ein externes Netzteil versorgt.'); return; }
-    if (ziel === 'pruefdose' && !hatMessgeraet) { status('Ohne Messgerät gibt es keine Prüfsteckdose.'); return; }
+  function stecke(ziel) {
+    if (ziel === 'netz' && g.sk === 3) { status('Der Hohlstecker passt nicht in die Netzsteckdose. Das Gerät wird über ein externes Netzteil versorgt.'); aktualisiere(); return; }
+    if (ziel === 'pruefdose' && !hatMessgeraet) { status('Ohne Messgerät gibt es keine Prüfsteckdose.'); aktualisiere(); return; }
     R2.steckeUm(g, z, ziel); z.anzeige = null;
     status(ziel === 'pruefdose' && g.sk === 3 ? 'Über den Prüfadapter an die Prüfsteckdose angeschlossen.' : '');
     aktualisiere();
-  });
-  anschluss.querySelector('.sondeWeg').onclick = () => { z.sonde = null; spitze.visible = false; z.anzeige = null; status('Prüfspitze abgenommen.'); aktualisiere(); };
+  }
+  anschluss.querySelectorAll('[data-s]').forEach(b => b.onclick = () => stecke(b.dataset.s));
+  anschluss.querySelector('.sondeWeg').onclick = () => { z.sonde = null; z.sondePunkt = null; spitze.visible = false; z.anzeige = null; status('Prüfspitze abgenommen.'); aktualisiere(); };
 
   function aktualisiere() {
     anschluss.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('an', b.dataset.s === z.stecker));
     anschluss.querySelector('.sondeText').textContent = z.sonde ? 'liegt an: ' + z.sonde.userData.name
       : (hatMessgeraet ? 'nicht angelegt. Klicke am Gerät auf die Stelle, an die du sie hältst.' : 'Nur mit Messgerät.');
     modell.setzeBetrieb(R2.imBetrieb(g, z));
+    verk.setze(z, { pgDa: hatMessgeraet, spitze: spitze.visible ? spitze : null });
     bedien?.aktualisiere();
     zeigeStatus();
   }
@@ -186,6 +275,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   }
   ctx.zeigePanel(el, () => {
     offen = false;
+    verk.weg();
     removeEventListener('resize', groesse);
     renderer.dispose(); renderer.forceContextLoss();
     beiSchliessen?.();

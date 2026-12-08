@@ -61,9 +61,16 @@ const tasten = new Set();
 const tastenAktionen = {};   // code -> [fn], von Räumen über ctx.taste() angemeldet
 const jedesBildListe = [];   // fn(dt), von Räumen über ctx.jedesBild() angemeldet
 let kamYaw = 0, kamPitch = 0.45, kamAbstand = 7;
+const immerTasten = {};      // code -> [fn], laufen auch bei offenem Fenster (z. B. Tab für das Protokoll)
 let panelOffen = false;
 let gesperrt = false;          // Steuerung während Zwischensequenzen aus
 addEventListener('keydown', e => {
+  if (immerTasten[e.code]) {
+    e.preventDefault();
+    if (!gesperrt && !e.repeat) for (const f of immerTasten[e.code]) f();
+    return;
+  }
+  if (ebeneOffen) { if (e.key === 'Escape') schliesseEbene(); return; }
   if (panelOffen) { if (e.key === 'Escape') schliessePanel(); return; }
   tasten.add(e.code);
   if (gesperrt) return;
@@ -76,7 +83,7 @@ let ziehen = null;
 renderer.domElement.addEventListener('pointerdown', e => { ziehen = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { ziehen = null; });
 addEventListener('pointermove', e => {
-  if (!ziehen || panelOffen) return;
+  if (!ziehen || panelOffen || ebeneOffen) return;
   kamYaw -= (e.clientX - ziehen.x) * 0.006;
   kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + (e.clientY - ziehen.y) * 0.004));
   ziehen = { x: e.clientX, y: e.clientY };
@@ -103,6 +110,27 @@ function schliessePanel() {
   if (f) f();
 }
 document.getElementById('panelZu').onclick = schliessePanel;
+
+// ---------- Ebene: zweites Fenster über allem (z. B. Protokoll während der Messung) ----------
+const ebene = document.getElementById('ebene');
+const ebeneInhalt = document.getElementById('ebeneInhalt');
+let ebeneOffen = false, ebeneBeimSchliessen = null;
+function zeigeEbene(el, beimSchliessen = null) {
+  if (ebeneOffen) schliesseEbene();
+  ebeneInhalt.innerHTML = '';
+  ebeneInhalt.appendChild(el);
+  ebene.style.display = 'flex';
+  ebeneOffen = true; tasten.clear();
+  ebeneBeimSchliessen = beimSchliessen;
+}
+function schliesseEbene() {
+  if (!ebeneOffen) return;
+  ebene.style.display = 'none';
+  ebeneOffen = false;
+  const f = ebeneBeimSchliessen; ebeneBeimSchliessen = null;
+  if (f) f();
+}
+document.getElementById('ebeneZu').onclick = schliesseEbene;
 
 // ---------- Stationen (benutzbare Objekte) ----------
 const stationen = [];
@@ -151,13 +179,15 @@ function erstelleCtx(raum) {
     },
     // Unsichtbare Sperre für den Spieler
     sperre(x1, z1, x2, z2, hoehe = 99) { welt.kollider.push({ x1, x2, z1, z2, y2: hoehe }); },
-    taste(code, f) { (tastenAktionen[code] ||= []).push(f); },
+    // immer = true: Taste wirkt auch bei offenem Fenster (Standardverhalten des Browsers wird unterdrückt)
+    taste(code, f, { immer = false } = {}) { ((immer ? immerTasten : tastenAktionen)[code] ||= []).push(f); },
     jedesBild(f) { jedesBildListe.push(f); },
     spieler, haende: { links: armL, rechts: armR }, figur: { gruppe: figur, kopf, gesicht },
     // Steuerung für Zwischensequenzen sperren (an = false) und wieder freigeben (an = true)
     steuerung(an) { gesperrt = !an; if (!an) tasten.clear(); },
     ortVon, kameraHindernisse: welt.kameraHindernisse,
     zeigePanel, schliessePanel, panelOffen: () => panelOffen,
+    zeigeEbene, schliesseEbene, ebeneOffen: () => ebeneOffen,
   };
   return ctx;
 }
@@ -171,7 +201,7 @@ function zeigeStand() {
 zeigeStand();
 
 // ---------- Bewegung und Kollision ----------
-const GRAVITATION = 25, SPRUNG = 8, TEMPO = 5.5;
+const GRAVITATION = 25, SPRUNG = 8, TEMPO = 5.5, SPRINT = 1.8;
 function kollidiert(x, z, y) {
   for (const k of welt.kollider) {
     if (y >= k.y2 - 0.05) continue; // auf dem Objekt stehen
@@ -212,8 +242,9 @@ function schritt(dt) {
     // Kamera schaut Richtung -sin(yaw), -cos(yaw)
     const fx = -Math.sin(kamYaw), fz = -Math.cos(kamYaw);
     const rx = -fz, rz = fx;
-    const dx = (fx * vor + rx * seit) / len * TEMPO * dt;
-    const dz = (fz * vor + rz * seit) / len * TEMPO * dt;
+    const tempo = TEMPO * (tasten.has('ShiftLeft') || tasten.has('ShiftRight') ? SPRINT : 1);
+    const dx = (fx * vor + rx * seit) / len * tempo * dt;
+    const dz = (fz * vor + rz * seit) / len * tempo * dt;
     if (!kollidiert(spieler.x + dx, spieler.z, spieler.y)) spieler.x += dx;
     if (!kollidiert(spieler.x, spieler.z + dz, spieler.y)) spieler.z += dz;
     const ziel = Math.atan2(dx, dz);
@@ -231,7 +262,7 @@ function schritt(dt) {
   // Figur
   figur.position.set(spieler.x, spieler.y, spieler.z);
   figur.rotation.y = spieler.richtung;
-  laufzeit += laeuft ? dt * 10 : 0;
+  laufzeit += laeuft ? dt * (tasten.has('ShiftLeft') || tasten.has('ShiftRight') ? 15 : 10) : 0;
   const schwung = laeuft ? Math.sin(laufzeit) * 0.6 : 0;
   armL.rotation.x = armL.userData.halten ?? schwung; armR.rotation.x = armR.userData.halten ?? -schwung;
   beinL.rotation.x = -schwung; beinR.rotation.x = schwung;
@@ -250,7 +281,7 @@ function schritt(dt) {
   for (const f of jedesBildListe) f(dt);
   for (const s of stationen) { if (!s.wuerfel) continue; s.wuerfel.rotation.y += dt; s.wuerfel.position.y = 1.6 + Math.sin(performance.now() / 400 + s.x) * 0.08; }
   const s = naechsteStation();
-  if (s && !panelOffen) { hinweis.textContent = 'E: ' + (typeof s.titel === 'function' ? s.titel() : s.titel); hinweis.style.display = 'block'; }
+  if (s && !panelOffen && !ebeneOffen) { hinweis.textContent = 'E: ' + (typeof s.titel === 'function' ? s.titel() : s.titel); hinweis.style.display = 'block'; }
   else hinweis.style.display = 'none';
 
   ortAnzeige.textContent = ortVon(spieler.x, spieler.z).name;
@@ -259,7 +290,7 @@ function schritt(dt) {
 function schleife(jetzt) {
   const dt = Math.min(0.05, (jetzt - zuletzt) / 1000);
   zuletzt = jetzt;
-  if (!panelOffen) schritt(dt);
+  if (!panelOffen && !ebeneOffen) schritt(dt);
   renderer.render(szene, kamera);
   requestAnimationFrame(schleife);
 }

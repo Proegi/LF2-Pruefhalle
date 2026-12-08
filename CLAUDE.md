@@ -43,8 +43,9 @@ js/raeume/raum2.js      Prüfhalle: Aufbau, Förderband, Pult, Katapult, Wichtel
 js/raum2/geraete.js     Prüfhalle: Gerätedaten und 3D-Modelle der Prüflinge
 js/raum2/messung.js     Prüfhalle: Messlogik und Bedienfeld des Prüfgeräts
 js/raum2/protokoll.js   Prüfhalle: Prüfprotokoll mit Druckansicht
-js/raum2/ansicht.js     Prüfhalle: Geräteansicht (drehen, Prüfspitze, Stecker)
-js/raum2/bild_amprobe.js Prüfhalle: Ablaufdiagramm als eingebettetes Bild
+js/raum2/ansicht.js     Prüfhalle: Geräteansicht (drehen, Prüfspitze, Stecker per Drag and Drop, "Wie messe ich?")
+js/raum2/verkabelung.js Prüfhalle: Prüfgerät, Netzsteckdose, Prüfspitze und Kabel (Ansicht und Prüfplatz)
+js/raum2/bild_amprobe.js Prüfhalle: Ablaufdiagramm und Erläuterungen als eingebettete Bilder
 js/raeume/raum3.js      Lehrkraft
 ```
 
@@ -52,8 +53,8 @@ Grundriss (Meter, Draufsicht, Norden oben, z wird nach Süden größer):
 
 ```
  x: -36                    0                    36
-     +--------------------+--------------------+   z = -31
-     |                    |                    |
+                          +--------------------+   z = -31
+     +--------------------+                    |   z = -26 (Nordwand Prüfhalle)
      |     Prüfhalle      |       Raum 3       |
      |     (Raum 2)       |                    |
      +---------------[ ]--+--[ ]---------------+   z = -3   Türen bei x = -6 und x = 6
@@ -82,8 +83,12 @@ Jede Raumdatei registriert sich mit `window.LF2.raeume.<raumId> = { aufbauen };`
 - `ctx.taste(code, f)`: eigene Taste (z. B. `'KeyQ'`), `ctx.jedesBild(f(dt))`: Animation pro Bild
 - `ctx.spieler` (Position), `ctx.haende.links/rechts` (Arme der Figur, `userData.halten` hält den Arm fest), `ctx.ortVon(x, z)`, `ctx.panelOffen()`
 - `ctx.zeigePanel(inhalt, beimSchliessen, { breit: true })` für ein breites Fenster
+- `ctx.zeigeEbene(element, beimSchliessen)` / `ctx.schliesseEbene()` / `ctx.ebeneOffen()`: zweites Fenster über dem Panel (Prüfhalle: Protokoll während der Messung)
+- `ctx.taste(code, f, { immer: true })`: Taste wirkt auch bei offenem Fenster (Prüfhalle: Tab für das Protokoll)
+- `ctx.figur` (`kopf`, `gesicht`), `ctx.steuerung(an)`: Figur für Zwischensequenzen, Steuerung sperren und freigeben
+- Steuerung: Shift = rennen
 
-Prüfhalle: Taste B (Debug) füllt die Prüfung des Geräts auf dem Prüfplatz komplett und richtig aus und gibt das Pult frei. Bei fehlerfreien Geräten zählt Grün nur, wenn das Protokoll vollständig und richtig ist (Musterlösung je Gerät in `loesung` in `js/raum2/geraete.js`, Prüfung in `js/raum2/protokoll.js`). Neue Geräte brauchen deshalb immer einen `loesung`-Eintrag.
+Prüfhalle: Tab öffnet und schließt das Protokoll. Der Knopf "Debug: richtig ausfüllen" oben rechts im Protokoll füllt es komplett und richtig aus und gibt das Pult frei. Beim Speichern mit offenen Feldern kommt ein Hinweis mit gelber Markierung (kein Zwang; steht irgendwo n.i.O., werden die übrigen Prüfschritte nicht verlangt). Bei fehlerfreien Geräten zählt Grün nur, wenn das Protokoll vollständig und richtig ist (Musterlösung je Gerät in `loesung` in `js/raum2/geraete.js`, Prüfung in `js/raum2/protokoll.js`). Neue Geräte brauchen deshalb immer einen `loesung`-Eintrag.
 
 Für Tests in der Browserkonsole: `LF2.spiel.spieler` (Position setzen), `LF2.spiel.kamera(yaw, pitch, abstand)`, `LF2.spiel.benutze()`.
 

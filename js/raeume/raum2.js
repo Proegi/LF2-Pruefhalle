@@ -5,15 +5,17 @@ const THREE = window.THREE;
 // füllen das Protokoll aus, speichern es als PDF und entscheiden am Pult:
 // grün = besteht (Wichtel packen ins Case), rot = durchgefallen (Katapult durchs Fenster).
 //
-// Grundriss Prüfhalle: x -36..0, z -31..-3 (Norden = -z). Tür zum Flur bei x = -6.
+// Grundriss Prüfhalle: x -36..0, z -26..-3 (Norden = -z). Tür zum Flur bei x = -6.
+// Hinter dem Prüfplatz teilt eine Weiche das Band: geradeaus zum Katapult, links ab zu den Wichteln.
 
 const BAND_Y = 0.9;                       // Oberkante Förderband
 const BAND_TEMPO = 3.5;                   // m/s
 const PRUEFPLATZ = { x: -22, z: -20 };
 const BAND_ENDE_X = -9;                   // Ende Hauptband (Richtung Katapult)
-const ZWEIG_ENDE_Z = -26;                 // Ende Abzweig (Richtung Wichtel)
-const CASE_POS = { x: -22, z: -27.4 };
-const WICHTELTUER = { x: -36, z: -27 };
+const WEICHE_X = -12;                     // hier zweigt das Band zu den Wichteln ab
+const ZWEIG_ENDE_Z = -23;                 // Ende Abzweig (Richtung Wichtel)
+const CASE_POS = { x: -12, z: -24.6 };
+const WICHTELTUER = { x: -12, z: -26 };   // in der Nordwand neben dem Fenster
 const KATAPULT = { x: -7, z: -21.2, y: 1.5 };
 
 function aufbauen(ctx) {
@@ -60,7 +62,7 @@ function aufbauen(ctx) {
   document.body.appendChild(hud);
   function zeigeHud() {
     const imRaum = ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id === 'raum2';
-    const dabei = [hatMessgeraet && 'Messgerät', hatKlemmbrett && 'Klemmbrett (Q)'].filter(Boolean);
+    const dabei = [hatMessgeraet && 'Messgerät', hatKlemmbrett && 'Klemmbrett (Tab)'].filter(Boolean);
     if (!imRaum && !dabei.length) { hud.style.display = 'none'; return; }
     hud.style.display = 'block';
     hud.innerHTML = (imRaum ? `Geprüfte Geräte: <b>${Math.min(index, R2.GERAETE.length)} / ${R2.GERAETE.length}</b><br>` : '')
@@ -95,41 +97,52 @@ function aufbauen(ctx) {
   hb.position.set((-36 + BAND_ENDE_X) / 2, BAND_Y - 0.05, PRUEFPLATZ.z); G.add(hb);
   // Abzweig entlang z
   const zweigLaenge = PRUEFPLATZ.z - 0.75 - ZWEIG_ENDE_Z;
-  ctx.box(1.5, BAND_Y - 0.1, zweigLaenge, 0x5b6067, PRUEFPLATZ.x, 0, ZWEIG_ENDE_Z + zweigLaenge / 2);
+  ctx.box(1.5, BAND_Y - 0.1, zweigLaenge, 0x5b6067, WEICHE_X, 0, ZWEIG_ENDE_Z + zweigLaenge / 2);
   bandZweig.repeat.set(1, zweigLaenge / 0.6); bandZweig.rotation = Math.PI / 2;
   const zb = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, zweigLaenge), new THREE.MeshLambertMaterial({ map: bandZweig }));
-  zb.position.set(PRUEFPLATZ.x, BAND_Y - 0.05, ZWEIG_ENDE_Z + zweigLaenge / 2); G.add(zb);
+  zb.position.set(WEICHE_X, BAND_Y - 0.05, ZWEIG_ENDE_Z + zweigLaenge / 2); G.add(zb);
+  // Weiche: gelber Leitarm. Rot = liegt am Rand (geradeaus zum Katapult), grün = quer (ab zu den Wichteln)
+  const weiche = new THREE.Group(); weiche.position.set(WEICHE_X - 1.55, BAND_Y + 0.12, PRUEFPLATZ.z + 0.68); G.add(weiche);
+  const weicheArm = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.2, 0.08), mat(0xf2c200)); weicheArm.position.x = 1.0; weiche.add(weicheArm);
+  const weicheLager = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.35, 16), 0x333333, WEICHE_X - 1.55, BAND_Y + 0.1, PRUEFPLATZ.z + 0.68);
+  const WEICHE_GRUEN = 0.82;
+  const stelleWeiche = (gruen) => { const von = weiche.rotation.y, nach = gruen ? WEICHE_GRUEN : 0; return tween(0.5, p => { weiche.rotation.y = von + (nach - von) * glatt(p); }); };
+  const sWeiche = ctx.schild('Weiche', '#202020', 0.8, 0.2); sWeiche.position.set(WEICHE_X - 1.55, BAND_Y + 0.45, PRUEFPLATZ.z + 0.85);
   // Seitenleisten und Rollenköpfe
-  for (const dz of [-0.78, 0.78]) quader(hauptLaenge, 0.12, 0.06, 0x8a9099, (-36 + BAND_ENDE_X) / 2, BAND_Y + 0.02, PRUEFPLATZ.z + dz);
+  quader(hauptLaenge, 0.12, 0.06, 0x8a9099, (-36 + BAND_ENDE_X) / 2, BAND_Y + 0.02, PRUEFPLATZ.z + 0.78);
+  for (const [a, b] of [[-36, WEICHE_X - 0.75], [WEICHE_X + 0.75, BAND_ENDE_X]]) quader(b - a, 0.12, 0.06, 0x8a9099, (a + b) / 2, BAND_Y + 0.02, PRUEFPLATZ.z - 0.78);
   ctx.jedesBild(dt => {
     if (baender.haupt) bandHaupt.offset.x -= dt * BAND_TEMPO / 0.6;
     if (baender.zweig) bandZweig.offset.x -= dt * BAND_TEMPO / 0.6;
   });
   // Prüfplatz: isolierende Prüfunterlage mit Warnmarkierung
-  quader(2.2, 0.03, 1.3, 0x3f6b52, PRUEFPLATZ.x, BAND_Y + 0.015, PRUEFPLATZ.z);
+  quader(2.8, 0.03, 1.3, 0x3f6b52, PRUEFPLATZ.x + 0.2, BAND_Y + 0.015, PRUEFPLATZ.z);
   const warnTex = (() => {
     const c = document.createElement('canvas'); c.width = 128; c.height = 16;
     const x = c.getContext('2d'); x.fillStyle = '#f2c200'; x.fillRect(0, 0, 128, 16); x.fillStyle = '#111';
     for (let i = -16; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 16); x.lineTo(i + 8, 0); x.lineTo(i + 16, 0); x.lineTo(i + 8, 16); x.fill(); }
     return new THREE.CanvasTexture(c);
   })();
-  for (const dz of [-0.8, 0.8]) { const w = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.07), new THREE.MeshLambertMaterial({ map: warnTex })); w.position.set(PRUEFPLATZ.x, BAND_Y + 0.04, PRUEFPLATZ.z + dz); G.add(w); }
+  for (const dz of [-0.8, 0.8]) { const w = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 0.07), new THREE.MeshLambertMaterial({ map: warnTex })); w.position.set(PRUEFPLATZ.x + 0.2, BAND_Y + 0.04, PRUEFPLATZ.z + dz); G.add(w); }
   const sPruef = ctx.schild('Prüfplatz', '#f39100', 2.0, 0.45);
   sPruef.position.set(PRUEFPLATZ.x, 2.9, PRUEFPLATZ.z);
-  for (const dx of [-1.1, 1.1]) quader(0.08, 3, 0.08, 0x8a9099, PRUEFPLATZ.x + dx, 0, PRUEFPLATZ.z - 0.8).position.y = 1.5;
-  quader(2.3, 0.08, 0.08, 0x8a9099, PRUEFPLATZ.x, 3.0, PRUEFPLATZ.z - 0.8);
-  sPruef.position.z = PRUEFPLATZ.z - 0.75;
+  for (const dx of [-1.2, 1.6]) quader(0.08, 3, 0.08, 0x8a9099, PRUEFPLATZ.x + dx, 0, PRUEFPLATZ.z - 0.85).position.y = 1.5;
+  quader(2.9, 0.08, 0.08, 0x8a9099, PRUEFPLATZ.x + 0.2, 3.0, PRUEFPLATZ.z - 0.85);
+  // Querstange mit Netzsteckdose hinter dem Prüfling
+  const V = R2.verkabelung;
+  quader(2.8, 0.06, 0.06, 0x8a9099, PRUEFPLATZ.x + 0.2, BAND_Y + V.LAGE.dose.y - 0.11, PRUEFPLATZ.z - 0.89);
+  const platz = new THREE.Group(); platz.position.set(PRUEFPLATZ.x, BAND_Y, PRUEFPLATZ.z); G.add(platz);
+  const netzdose = V.baueNetzdose(); netzdose.position.copy(V.LAGE.dose); platz.add(netzdose);
+  const sDose = ctx.schild('Netz 230 V', '#b32c22', 0.5, 0.13); sDose.position.set(PRUEFPLATZ.x + V.LAGE.dose.x, BAND_Y + V.LAGE.dose.y + 0.2, PRUEFPLATZ.z + V.LAGE.dose.z);
+  const tischPG = V.baueMessgeraetLiegend(); tischPG.position.copy(V.LAGE.pg); tischPG.position.y += 0.03; tischPG.rotation.y = -0.3; tischPG.visible = false; platz.add(tischPG);
+  const weltSpitze = V.baueSpitze(); weltSpitze.visible = false; G.add(weltSpitze);
+  let weltKabel = null, pgNeu = true;
+  sPruef.position.z = PRUEFPLATZ.z - 0.8; sPruef.position.x = PRUEFPLATZ.x + 0.2;
   // Anlieferklappe: Lamellenvorhang
   for (let i = 0; i < 6; i++) {
     const l = quader(0.02, 1.9, 0.36, 0x6f8fa8, -35.85, 1.65, -21.0 + i * 0.4, { transparent: true, opacity: 0.55 });
     l.userData.lamelle = true;
   }
-
-  // ---------- Netzsteckdose ----------
-  ctx.box(0.4, 1.25, 0.35, 0x6d737a, -24.7, 0, -18.4);
-  quader(0.3, 0.3, 0.02, 0xeeeeee, -24.7, 1.0, -18.22);
-  const dose = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 24), 0xf5f5f5, -24.7, 1.0, -18.2); dose.rotation.x = Math.PI / 2;
-  const sDose = ctx.schild('Netz 230 V', '#b32c22', 0.6, 0.16); sDose.position.set(-24.7, 1.23, -18.215);
 
   // ---------- Entscheidungspult ----------
   const PULT = { x: -18.6, z: -17.8 };
@@ -167,15 +180,14 @@ function aufbauen(ctx) {
   const gegengewicht = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), mat(0x55595e)); gegengewicht.position.set(0, -0.2, -0.8); arm.add(gegengewicht);
   const ARM_RUHE = 0.33;
   arm.rotation.x = ARM_RUHE;
-  const sKat = ctx.schild('Ausschuss', '#b32c22', 1.4, 0.35); sKat.position.set(K.x, 2.9, -30.8);
   // Fensterrahmen
   for (const [w, h, x, y] of [[4.3, 0.15, -7, 1.8], [4.3, 0.15, -7, 4.3], [0.15, 2.6, -9.05, 3.05], [0.15, 2.6, -4.95, 3.05]])
-    quader(w, h, 0.4, 0x8a9099, x, y, -31);
+    quader(w, h, 0.4, 0x8a9099, x, y, -26);
 
   // ---------- Case und Wichtel ----------
-  const sCase = ctx.schild('Bestanden', '#16a34a', 1.4, 0.35); sCase.position.set(-22, 2.9, -30.8);
-  const sTuer = ctx.schild('Nur für Wichtel', '#1d6b2a', 1.6, 0.3); sTuer.position.set(-35.82, 1.75, WICHTELTUER.z); sTuer.rotation.y = Math.PI / 2;
-  quader(0.1, 0.1, 1.8, 0x1d6b2a, -35.84, 1.45, WICHTELTUER.z);
+  const sCase = ctx.schild('Bestanden', '#16a34a', 1.4, 0.35); sCase.position.set(WICHTELTUER.x, 2.5, WICHTELTUER.z + 0.18);
+  const sTuer = ctx.schild('Nur für Wichtel', '#1d6b2a', 1.6, 0.3); sTuer.position.set(WICHTELTUER.x, 1.75, WICHTELTUER.z + 0.18);
+  quader(1.8, 0.1, 0.1, 0x1d6b2a, WICHTELTUER.x, 1.45, WICHTELTUER.z + 0.17);
   function baueCase() {
     const c = new THREE.Group();
     const korpus = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.7, 1.0), mat(0x1a1a1a)); korpus.position.y = 0.35; c.add(korpus);
@@ -209,14 +221,14 @@ function aufbauen(ctx) {
     w.userData = { teile, beinL, beinR, armL, armR, phase: Math.random() * 6 };
     G.add(w); return w;
   }
-  const WICHTEL_HEIM = [{ x: -23.3, z: -27.2 }, { x: -20.7, z: -27.2 }];
+  const WICHTEL_HEIM = [{ x: CASE_POS.x - 1.4, z: CASE_POS.z }, { x: CASE_POS.x + 1.4, z: CASE_POS.z }];
   let wichtel = [];
   function neueWichtel(ausTuer = false) {
     wichtel.forEach(w => G.remove(w));
     wichtel = WICHTEL_HEIM.map((h, i) => {
       const w = baueWichtel();
-      if (ausTuer) w.position.set(-37 - i * 0.6, 0, WICHTELTUER.z); else w.position.set(h.x, 0, h.z);
-      w.rotation.y = ausTuer ? Math.PI / 2 : 0;
+      if (ausTuer) w.position.set(WICHTELTUER.x + (i - 0.5) * 0.6, 0, WICHTELTUER.z - 1.5 - i * 0.6); else w.position.set(h.x, 0, h.z);
+      w.rotation.y = 0;
       return w;
     });
   }
@@ -241,15 +253,21 @@ function aufbauen(ctx) {
   }
   wichtelHeim(false);
   function wichtelHeim(laufen = true) {
-    if (!laufen) { wichtel.forEach((w, i) => { w.position.set(WICHTEL_HEIM[i].x, 0, WICHTEL_HEIM[i].z); w.rotation.y = Math.PI; }); return Promise.resolve(); }
-    return wichtelGehen(WICHTEL_HEIM).then(() => wichtel.forEach(w => { w.rotation.y = Math.PI; }));
+    if (!laufen) { wichtel.forEach((w, i) => { w.position.set(WICHTEL_HEIM[i].x, 0, WICHTEL_HEIM[i].z); w.rotation.y = 0; }); return Promise.resolve(); }
+    return wichtelGehen(WICHTEL_HEIM).then(() => wichtel.forEach(w => { w.rotation.y = 0; }));
+  }
+  // neue Wichtel kommen durch ihre Tür herein
+  async function wichtelKommen() {
+    neueWichtel(true);
+    await wichtelGehen([{ x: WICHTELTUER.x - 0.3, z: WICHTELTUER.z + 0.8 }, { x: WICHTELTUER.x + 0.3, z: WICHTELTUER.z + 0.8 }]);
+    await wichtelHeim();
   }
   // Packtisch-Markierung
   quader(3.2, 0.02, 2.2, 0x2f6b3a, CASE_POS.x, 0.01, CASE_POS.z);
 
   // ---------- Rundumleuchten ----------
   const sirenen = [];
-  for (const [x, z, rot] of [[-30, -30.75, 0], [-14, -30.75, 0], [-35.75, -12, Math.PI / 2], [-0.25, -16, -Math.PI / 2]]) {
+  for (const [x, z, rot] of [[-2.5, -25.75, 0], [-35.75, -24, Math.PI / 2], [-35.75, -12, Math.PI / 2], [-0.25, -16, -Math.PI / 2]]) {
     const s = new THREE.Group(); s.position.set(x, 4.3, z); s.rotation.y = rot; G.add(s);
     const halter = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.5), mat(0x333333)); halter.position.set(0, -0.08, 0.25); s.add(halter);
     const fuss = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.12, 20), mat(0x222222)); fuss.position.set(0, 0, 0.42); s.add(fuss);
@@ -287,17 +305,7 @@ function aufbauen(ctx) {
   });
 
   // ---------- Wandhalterungen ----------
-  function baueMessgeraet() {
-    const m = new THREE.Group();
-    const k = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.14), mat(0xf2b600)); m.add(k);
-    const front = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.02), mat(0x2a2d31)); front.position.z = 0.075; m.add(front);
-    const lcd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.01), mat(0xb9c9a8, { emissive: 0x2a3322 })); lcd.position.set(0, 0.11, 0.087); m.add(lcd);
-    const dreh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 16), mat(0x111111)); dreh.rotation.x = Math.PI / 2; dreh.position.set(-0.06, -0.06, 0.09); m.add(dreh);
-    const start = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16), mat(0x1e8a3c)); start.rotation.x = Math.PI / 2; start.position.set(0.08, -0.04, 0.09); m.add(start);
-    const dose = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 16), mat(0x111111)); dose.rotation.x = Math.PI / 2; dose.position.set(0.07, -0.13, 0.09); m.add(dose);
-    const spitze = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.25, 8), mat(0xcc1111)); spitze.position.set(0.2, 0, 0); m.add(spitze);
-    return m;
-  }
+  const baueMessgeraet = () => V.baueMessgeraet();
   function baueKlemmbrett() {
     const m = new THREE.Group();
     const brett = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.02), mat(0x8b5a2b)); m.add(brett);
@@ -306,7 +314,7 @@ function aufbauen(ctx) {
     const klemme = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.03), mat(0xc9ccd0)); klemme.position.set(0, 0.21, 0.015); m.add(klemme);
     return m;
   }
-  const HALTER_MG = { x: -12.5, z: -3.2 }, HALTER_KB = { x: -10.5, z: -3.2 };
+  const HALTER_MG = { x: -14.2, z: -3.2 }, HALTER_KB = { x: -15.8, z: -3.2 };
   for (const h of [HALTER_MG, HALTER_KB]) {
     quader(1.0, 1.2, 0.08, 0x4a5058, h.x, 1.6, h.z);
     quader(0.6, 0.06, 0.15, 0x8a9099, h.x, 1.1, h.z - 0.1);
@@ -320,6 +328,7 @@ function aufbauen(ctx) {
   const handKB = baueKlemmbrett(); handKB.scale.setScalar(0.8); handKB.position.set(0, -0.72, 0.14); handKB.rotation.x = -Math.PI / 2 + 0.3; handKB.visible = false;
   ctx.haende.links.add(handKB);
   function ausruestung() {
+    pgNeu = true; // Prüfgerät auf dem Prüfplatz neu prüfen
     wandMG.visible = !hatMessgeraet; handMG.visible = hatMessgeraet;
     wandKB.visible = !hatKlemmbrett; handKB.visible = hatKlemmbrett;
     ctx.haende.rechts.userData.halten = hatMessgeraet ? -1.0 : undefined;
@@ -330,7 +339,7 @@ function aufbauen(ctx) {
     aktion() { hatMessgeraet = !hatMessgeraet; ausruestung(); } });
   ctx.interaktion({ x: HALTER_KB.x, z: HALTER_KB.z - 1.0, reichweite: 1.4,
     titel: () => hatKlemmbrett ? 'Klemmbrett in die Halterung hängen' : 'Klemmbrett mit Prüfprotokollen nehmen',
-    aktion() { hatKlemmbrett = !hatKlemmbrett; ausruestung(); if (hatKlemmbrett) melde('Mit Q öffnest du das Prüfprotokoll.'); } });
+    aktion() { hatKlemmbrett = !hatKlemmbrett; ausruestung(); if (hatKlemmbrett) melde('Mit Tab öffnest und schließt du das Prüfprotokoll.'); } });
 
   // ---------- Wandbilder ----------
   function wandbild(tex, breite, hoehe, x, y, z, rotY, rahmen = 0xc9a227) {
@@ -340,35 +349,41 @@ function aufbauen(ctx) {
     const bild = new THREE.Mesh(new THREE.PlaneGeometry(breite, hoehe), new THREE.MeshBasicMaterial({ map: tex })); bild.position.z = 0.06; grp.add(bild);
     return grp;
   }
-  // Ablaufdiagramm gegenüber dem Prüfplatz (Südwand)
+  // Ablaufdiagramm und Erläuterungen nebeneinander an der Nordwand (gegenüber der Tür)
   {
-    const b = R2.amprobeBild;
-    const img = new Image(); img.src = b.url;
-    const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace;
-    img.onload = () => { tex.needsUpdate = true; };
-    const h = 4.3, w = h * b.breite / b.hoehe;
-    wandbild(tex, w, h, PRUEFPLATZ.x, 2.6, -3.2, Math.PI, 0x2b2f35);
-    const q = ctx.schild('Quelle: Amprobe Europe GmbH, Ein kurzer Leitfaden durch die VDE 0701/0702, Seite 4', '#2b2f35', 3.6, 0.13);
-    q.position.set(PRUEFPLATZ.x, 0.2, -3.2); q.rotation.y = Math.PI;
+    const textur = (b) => {
+      const img = new Image(); img.src = b.url;
+      const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
+      img.onload = () => { tex.needsUpdate = true; };
+      return tex;
+    };
+    const { fluss, erkl } = R2.amprobeBilder;
+    const h1 = 4.3, w1 = h1 * fluss.breite / fluss.hoehe;
+    const w2 = 7.2, h2 = w2 * erkl.hoehe / erkl.breite;
+    const links = -35.2, z = -25.8, y = 2.6;
+    wandbild(textur(fluss), w1, h1, links + w1 / 2, y, z, 0, 0x2b2f35);
+    wandbild(textur(erkl), w2, h2, links + w1 + 0.7 + w2 / 2, y + (h1 - h2) / 2, z, 0, 0x2b2f35);
+    const q = ctx.schild('Quelle: Amprobe Europe GmbH, Ein kurzer Leitfaden durch die VDE 0701/0702, Seite 4', '#2b2f35', 5.4, 0.2);
+    q.position.set(links + w1 + 0.7 + w2 / 2, y + h1 / 2 - h2 - 0.45, z);
   }
   // Anleitungsgemälde an der Ostwand
   function gemaelde(titel, absaetze, zeichne) {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 700;
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 760;
     const x = c.getContext('2d');
-    const verlauf = x.createLinearGradient(0, 0, 0, 700); verlauf.addColorStop(0, '#fbf6e9'); verlauf.addColorStop(1, '#efe4c8');
-    x.fillStyle = verlauf; x.fillRect(0, 0, 1024, 700);
+    const verlauf = x.createLinearGradient(0, 0, 0, 760); verlauf.addColorStop(0, '#fbf6e9'); verlauf.addColorStop(1, '#efe4c8');
+    x.fillStyle = verlauf; x.fillRect(0, 0, 1024, 760);
     x.fillStyle = '#004993'; x.font = 'bold 58px Segoe UI, Arial'; x.fillText(titel, 40, 80);
     x.fillStyle = '#f39100'; x.fillRect(40, 98, 160, 8);
     zeichne(x);
-    x.fillStyle = '#202020'; x.font = '36px Segoe UI, Arial';
+    x.fillStyle = '#202020'; x.font = '33px Segoe UI, Arial';
     let y = 160;
     for (const abs of absaetze) {
       let zeile = '';
       for (const wort of abs.split(' ')) {
         const test = zeile ? zeile + ' ' + wort : wort;
-        if (x.measureText(test).width > 600) { x.fillText(zeile, 380, y); y += 44; zeile = wort; } else zeile = test;
+        if (x.measureText(test).width > 610) { x.fillText(zeile, 380, y); y += 40; zeile = wort; } else zeile = test;
       }
-      x.fillText(zeile, 380, y); y += 62;
+      x.fillText(zeile, 380, y); y += 54;
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
@@ -387,13 +402,14 @@ function aufbauen(ctx) {
       x.fillStyle = 'rgba(242,194,0,.8)'; x.fillRect(220, 190, 100, 90); },
   };
   const bilder = [
-    ['1. Ausrüsten', ['Neben der Tür hängen das Messgerät und das Klemmbrett mit den Prüfprotokollen. Nimm beides mit E.', 'Mit Q öffnest du hier in der Halle das Protokoll des Geräts auf dem Prüfplatz.'], ikon.ausruesten],
-    ['2. Untersuchen', ['Geh zum Prüfplatz und drücke E. Dreh das Gerät und schau es dir genau an.', 'Mach die Sichtprüfung und finde heraus, welche Schutzklasse das Gerät hat.'], ikon.geraet],
-    ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm gegenüber dem Prüfplatz.', 'Stecke den Prüfling passend ein, leg die Prüfspitze an, wähle die Messung und drücke START. Trag alles ins Protokoll ein.'], ikon.messen],
+    ['1. Ausrüsten', ['Gleich hier hängen das Messgerät und das Klemmbrett mit den Prüfprotokollen. Nimm beides mit E.', 'Mit Tab öffnest und schließt du in der Halle das Protokoll des Geräts auf dem Prüfplatz, auch während du misst.'], ikon.ausruesten],
+    ['2. Untersuchen', ['Geh zum Prüfplatz und drücke E. Dreh das Gerät und schau es dir genau an.', 'Mach die Sichtprüfung und finde heraus, welche Schutzklasse das Gerät hat.', 'Trag im Protokoll Prüfanlass und Schutzklasse ein und kreuze jeden Punkt der Sichtprüfung als i.O. oder n.i.O. an.'], ikon.geraet],
+    ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm an der Wand gegenüber der Tür.', 'Am Prüfling erklärt dir der Kasten „Wie messe ich?“ das Messgerät.', 'Trag jede Messung mit Grenzwert, Messwert und i.O. oder n.i.O. ins Protokoll ein.'], ikon.messen],
     ['4. Entscheiden', ['Speichere das Protokoll als PDF und leg es auf deinem Rechner ab. Dann öffnen sich die Abdeckungen am Pult.', 'Grün: Das Gerät besteht. Rot: Das Gerät fällt durch.'], ikon.entscheiden],
   ];
-  // von links nach rechts lesbar, wenn man nach Osten schaut (Norden ist links)
-  bilder.forEach(([t, abs, ik], i) => wandbild(gemaelde(t, abs, ik), 4.4, 3.0, -0.2, 2.6, -24.5 + i * 5.5, -Math.PI / 2));
+  // Südwand neben der Eingangstür, von links nach rechts lesbar (Blick nach Süden: Osten ist links).
+  // Zwischen Bild 1 und 2 hängen Messgerät und Klemmbrett.
+  bilder.forEach(([t, abs, ik], i) => wandbild(gemaelde(t, abs, ik), 5.0, 3.7, [-10.5, -19.3, -24.8, -30.3][i], 2.55, -3.2, Math.PI));
 
   // ---------- Geräteablauf ----------
   function setzeGeraetAuf(x, y, z) { aktuell.modell.gruppe.position.set(x, y, z); }
@@ -411,6 +427,7 @@ function aufbauen(ctx) {
     await tween(dauer, p => setzeGeraetAuf(start + (PRUEFPLATZ.x - start) * p, BAND_Y, PRUEFPLATZ.z));
     baender.haupt = false;
     phase = 'bereit';
+    pgNeu = true;
     if (ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id === 'raum2') melde(`Neues Gerät auf dem Prüfplatz: ${g.name}`);
   }
 
@@ -419,30 +436,57 @@ function aufbauen(ctx) {
     titel: () => 'Gerät untersuchen: ' + geraet().name,
     aktion() {
       const g = geraet();
-      R2.ansicht.oeffne(ctx, g, zustaende[g.id], { hatMessgeraet });
+      R2.ansicht.oeffne(ctx, g, zustaende[g.id], { hatMessgeraet, beiSchliessen: kabelWelt });
     } });
 
-  ctx.taste('KeyQ', () => {
-    if (ctx.panelOffen()) return;
+  // Tab öffnet und schließt das Protokoll, auch über der Geräteansicht
+  ctx.taste('Tab', () => {
+    if (ctx.ebeneOffen()) { ctx.schliesseEbene(); return; }
     if (ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id !== 'raum2') return;
     if (!hatKlemmbrett) { melde('Hol dir zuerst das Klemmbrett von der Wandhalterung neben der Tür.'); return; }
     if (phase !== 'bereit') { melde(phase === 'fertig' ? 'Alle Geräte sind geprüft.' : 'Gerade steht kein Gerät auf dem Prüfplatz.'); return; }
     const g = geraet();
-    R2.protokoll.oeffne(ctx, g, { beiDruck() {
-      ctx.fortschritt.schreiben('r2_frei_' + g.id, true);
-      melde('Protokoll gespeichert. Die Abdeckungen am Pult sind offen.', 5);
-    } });
-  });
+    R2.protokoll.oeffne(ctx, g, {
+      beiDruck() {
+        ctx.fortschritt.schreiben('r2_frei_' + g.id, true);
+        melde('Protokoll gespeichert. Die Abdeckungen am Pult sind offen.', 5);
+      },
+      // Debug-Knopf im Protokoll: alles richtig ausgefüllt, Pult frei
+      beiDebug() {
+        ctx.fortschritt.schreiben('r2_frei_' + g.id, true);
+        hatMessgeraet = true; ausruestung();
+        melde(`Debug: Protokoll richtig ausgefüllt, Pult frei. Richtig ist ${g.defekt ? 'Rot' : 'Grün'}.`, 5);
+      },
+    });
+  }, { immer: true });
 
-  // Debug: B füllt die aktuelle Prüfung komplett und richtig aus
-  ctx.taste('KeyB', () => {
-    if (ctx.panelOffen()) return;
-    if (phase !== 'bereit') { melde('Debug: Gerade steht kein Gerät auf dem Prüfplatz.'); return; }
-    const g = geraet();
-    ctx.fortschritt.schreiben('r2_prot_' + g.id, R2.protokoll.musterDaten(g));
-    ctx.fortschritt.schreiben('r2_frei_' + g.id, true);
-    hatMessgeraet = hatKlemmbrett = true; ausruestung();
-    melde(`Debug: Prüfung und Protokoll ausgefüllt, Pult frei. Richtig ist ${g.defekt ? 'Rot' : 'Grün'}.`, 5);
+  // ---------- Prüfgerät auf dem Prüfplatz und Kabel in der Halle ----------
+  let pgAufTisch = false;
+  function kabelWelt() {
+    if (weltKabel) { weltKabel.weg(); weltKabel = null; }
+    weltSpitze.visible = false;
+    if (!aktuell || phase !== 'bereit') return;
+    const z = zustaende[aktuell.g.id];
+    aktuell.modell.setzeBetrieb(R2.imBetrieb(aktuell.g, z));
+    const m = aktuell.modell.gruppe;
+    if (z.sonde && z.sondePunkt && pgAufTisch) {
+      m.updateMatrixWorld(true);
+      weltSpitze.position.copy(m.localToWorld(new THREE.Vector3(...z.sondePunkt)));
+      weltSpitze.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...z.sondeNormale).normalize());
+      weltSpitze.visible = true;
+    }
+    weltKabel = V.verkabelung(G, aktuell.modell, tischPG, netzdose);
+    weltKabel.setze(z, { pgDa: pgAufTisch, spitze: weltSpitze.visible ? weltSpitze : null });
+  }
+  ctx.jedesBild(() => {
+    const nah = hatMessgeraet && phase === 'bereit' && Math.hypot(ctx.spieler.x - PRUEFPLATZ.x, ctx.spieler.z - PRUEFPLATZ.z) < 4.5;
+    if (nah === pgAufTisch && !pgNeu) return;
+    pgNeu = false;
+    pgAufTisch = nah;
+    tischPG.visible = nah;
+    handMG.visible = hatMessgeraet && !nah;
+    ctx.haende.rechts.userData.halten = hatMessgeraet && !nah ? -1.0 : undefined;
+    kabelWelt();
   });
 
   ctx.interaktion({ x: PULT.x, z: PULT.z + 1.2, reichweite: 1.6,
@@ -470,6 +514,7 @@ function aufbauen(ctx) {
     phase = 'auswertung';
     const richtig = besteht === !g.defekt;
     await druecke(besteht ? knopfG : knopfR);
+    if (weltKabel) { weltKabel.weg(); weltKabel = null; } weltSpitze.visible = false;
     // Fehlerfreies Gerät abgenommen: zusätzlich muss das Protokoll vollständig und richtig sein
     if (besteht && !g.defekt) {
       const fehler = R2.protokoll.pruefe(g, ctx.fortschritt.lesen('r2_prot_' + g.id, {}));
@@ -478,11 +523,13 @@ function aufbauen(ctx) {
         ctx.fortschritt.schreiben('r2_frei_' + g.id, false);
         await protokollSchelte();
         phase = 'bereit';
+        kabelWelt();
         return;
       }
     }
     sirene(richtig ? 'gruen' : 'rot', richtig ? 7 : 9);
     aktuell.modell.setzeBetrieb(false);
+    await stelleWeiche(besteht);
     if (besteht) await wichtelAblauf(g.defekt); else await katapultAblauf();
     G.remove(aktuell.modell.gruppe); aktuell = null;
     if (richtig) {
@@ -617,37 +664,37 @@ function aufbauen(ctx) {
 
   async function wichtelAblauf(defekt) {
     const m = aktuell.modell.gruppe;
-    // Abzweig
+    // Hauptband bis zur Weiche, dann in den Abzweig
+    baender.haupt = true;
+    const sx = m.position.x;
+    await tween((WEICHE_X - sx) / BAND_TEMPO, p => { m.position.x = sx + (WEICHE_X - sx) * p; m.rotation.y = -0.6 * Math.max(0, p - 0.7) / 0.3; });
+    baender.haupt = false;
     baender.zweig = true;
     const sz = m.position.z, ez = ZWEIG_ENDE_Z + 0.5;
-    await tween((sz - ez) / BAND_TEMPO, p => { m.position.z = sz + (ez - sz) * p; });
+    await tween((sz - ez) / BAND_TEMPO, p => { m.position.z = sz + (ez - sz) * p; m.rotation.y = -0.6 * (1 - p); });
     baender.zweig = false;
+    stelleWeiche(false);
     // Wichtel holen das Gerät
-    await wichtelGehen([{ x: PRUEFPLATZ.x - 0.55, z: ZWEIG_ENDE_Z - 0.5 }, { x: PRUEFPLATZ.x + 0.55, z: ZWEIG_ENDE_Z - 0.5 }]);
-    wichtel.forEach(w => { w.rotation.y = Math.PI; w.userData.armL.rotation.x = w.userData.armR.rotation.x = -2.2; });
+    await wichtelGehen([{ x: WEICHE_X - 1.0, z: ZWEIG_ENDE_Z + 0.2 }, { x: WEICHE_X + 1.0, z: ZWEIG_ENDE_Z + 0.2 }]);
+    wichtel.forEach((w, i) => { w.rotation.y = i ? -Math.PI / 2 : Math.PI / 2; w.userData.armL.rotation.x = w.userData.armR.rotation.x = -2.2; });
     if (defekt) { await explosion(m); return; }
     const kiste = baueCase(); kiste.position.set(CASE_POS.x, 0, CASE_POS.z);
     const a = m.position.clone(), b = new THREE.Vector3(CASE_POS.x, 0.12, CASE_POS.z);
     await tween(1.4, p => { m.position.lerpVectors(a, b, glatt(p)); m.position.y += Math.sin(p * Math.PI) * 0.5; m.scale.setScalar(1 - 0.3 * p); });
     await tween(0.6, p => { kiste.userData.deckel.rotation.x = -1.8 * (1 - p); });
-    // Wichtel stellen sich hinter das Case und schieben es durch ihre Tür
-    await wichtelGehen([{ x: CASE_POS.x + 0.85, z: CASE_POS.z + 0.3 }, { x: CASE_POS.x + 0.85, z: CASE_POS.z - 0.3 }]);
-    wichtel.forEach(w => { w.rotation.y = -Math.PI / 2; w.userData.armL.rotation.x = w.userData.armR.rotation.x = -1.5; });
-    // erst auf die Höhe der Tür, dann nach Westen hinaus
-    const dz = WICHTELTUER.z - CASE_POS.z;
-    const k0 = kiste.position.clone(), w0 = wichtel.map(w => w.position.clone());
-    await tween(0.8, (p, dt) => { kiste.position.z = k0.z + dz * p; m.position.z = kiste.position.z; wichtel.forEach((w, i) => { w.position.z = w0[i].z + dz * p; laufAnim(w, dt); w.userData.armL.rotation.x = w.userData.armR.rotation.x = -1.5; }); });
-    const strecke = (WICHTELTUER.x - 2.5) - kiste.position.x;
-    const kx = kiste.position.x, mx = m.position.x, wx = wichtel.map(w => w.position.x);
+    // Wichtel stellen sich hinter das Case und schieben es nach Norden durch ihre Tür
+    await wichtelGehen([{ x: CASE_POS.x - 0.3, z: CASE_POS.z + 0.75 }, { x: CASE_POS.x + 0.3, z: CASE_POS.z + 0.75 }]);
+    wichtel.forEach(w => { w.rotation.y = Math.PI; w.userData.armL.rotation.x = w.userData.armR.rotation.x = -1.5; });
+    const strecke = (WICHTELTUER.z - 3) - kiste.position.z;
+    const kz = kiste.position.z, mz = m.position.z, wz = wichtel.map(w => w.position.z);
     await tween(Math.abs(strecke) / 2.2, (p, dt) => {
-      kiste.position.x = kx + strecke * p; m.position.x = mx + strecke * p;
-      wichtel.forEach((w, i) => { w.position.x = wx[i] + strecke * p; laufAnim(w, dt); w.userData.armL.rotation.x = w.userData.armR.rotation.x = -1.5; });
+      kiste.position.z = kz + strecke * p; m.position.z = mz + strecke * p;
+      wichtel.forEach((w, i) => { w.position.z = wz[i] + strecke * p; laufAnim(w, dt); w.userData.armL.rotation.x = w.userData.armR.rotation.x = -1.5; });
     });
     G.remove(kiste);
     wichtel.forEach(w => G.remove(w));
     await warte(1.2);
-    neueWichtel(true);
-    wichtelHeim();
+    wichtelKommen();
   }
 
   async function explosion(m) {
@@ -699,14 +746,13 @@ function aufbauen(ctx) {
       }
     });
     await warte(1.2);
-    await wichtelGehen([{ x: WICHTELTUER.x + 1, z: WICHTELTUER.z + 0.3 }, { x: WICHTELTUER.x + 1, z: WICHTELTUER.z - 0.3 }], 4.5);
-    await wichtelGehen([{ x: WICHTELTUER.x - 3, z: WICHTELTUER.z + 0.3 }, { x: WICHTELTUER.x - 3, z: WICHTELTUER.z - 0.3 }], 4.5);
+    await wichtelGehen([{ x: WICHTELTUER.x - 0.3, z: WICHTELTUER.z + 1 }, { x: WICHTELTUER.x + 0.3, z: WICHTELTUER.z + 1 }], 4.5);
+    await wichtelGehen([{ x: WICHTELTUER.x - 0.3, z: WICHTELTUER.z - 3 }, { x: WICHTELTUER.x + 0.3, z: WICHTELTUER.z - 3 }], 4.5);
     traenenTimer.an = false;
     wichtel.forEach(w => G.remove(w));
     await warte(1.0);
     traenen.forEach(t => G.remove(t)); traenen.length = 0; traenenUpdate = false;
-    neueWichtel(true);
-    wichtelHeim();
+    wichtelKommen();
   }
 
   // Lamellenvorhang wackelt, wenn etwas durchfährt; HUD aktualisieren

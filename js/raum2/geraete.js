@@ -181,6 +181,8 @@ function textTextur(zeilen, { w = 256, h = 128, bg = '#e8e8e8', fg = '#111', sch
 // Stecker, liegt entlang +x, Kabel kommt von -x. ende = Position der Steckerrückseite
 function stecker(g, art, ende, drehY = 0, { zugentlastungDefekt = false } = {}) {
   const s = new THREE.Group(); s.position.set(...ende); s.rotation.y = drehY; g.add(s);
+  g.userData.stecker = { gruppe: s, art };
+  s.userData.steckerGruppe = true;
   if (art === 'schuko') {
     if (zugentlastungDefekt) {
       // Mantel endet vor dem Stecker, Einzeladern liegen frei

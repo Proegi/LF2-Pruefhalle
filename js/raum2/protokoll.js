@@ -30,8 +30,14 @@ const CSS = `
 .pk input.lang{width:100%;box-sizing:border-box}
 .pk label{white-space:nowrap;margin-right:10px;cursor:pointer}
 .pk .knoepfe{display:flex;gap:8px;justify-content:flex-end;margin:8px 0}
-#panel .pk .knoepfe button{background:#004993;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer}
-#panel .pk .knoepfe button.grau{background:#777}
+#ebene .pk-leiste{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 4px}
+#ebene .pk-oben{display:flex;justify-content:flex-end;margin:0 90px 6px 0}
+#ebene .pk-leiste button,#ebene .pk-oben button{border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer}
+#ebene button.grau{background:#777}
+#ebene button.debug{background:#fff;color:#8a5a00;border:1px dashed #c98a00;font-size:12px;padding:4px 10px}
+.pk .offen{background:#ffe08a!important;outline:2px solid #f39100}
+.pk-frage{background:#fff4d6;border:2px solid #f39100;border-radius:6px;padding:10px 12px;margin:8px 0;font-size:14px}
+.pk-frage div{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .pk .mitte{text-align:center}
 .pk .hinweis{background:#fff4d6;border:1px solid #f39100;padding:6px 8px;margin:6px 0;border-radius:4px}
 #druck{display:none}
@@ -104,24 +110,67 @@ function html(g, daten, druck = false) {
   </div>`;
 }
 
-// Öffnet das Protokoll im Panel. beiDruck() wird nach "PDF speichern" aufgerufen.
-function oeffne(ctx, g, { beiDruck }) {
+// Felder, die beim Speichern noch offen sind. Steht irgendwo n.i.O., reicht das für den Abschluss:
+// dann werden die übrigen Prüfschritte nicht mehr verlangt.
+function luecken(d) {
+  const leer = (n) => !(d[n] || '').trim();
+  const offen = ['pruefart', 'sk'].filter(leer);
+  const nio = SICHT.some(([k]) => d['s_' + k] === 'nio') || MESS.some(([k]) => d['m_' + k + '_e'] === 'nio');
+  if (!nio) {
+    for (const [k] of SICHT) if (leer('s_' + k)) offen.push('s_' + k);
+    const teile = (k) => ['m_' + k + '_gw', 'm_' + k + '_mw', 'm_' + k + '_e'];
+    const begonnen = MESS.filter(([k]) => teile(k).some(n => !leer(n)));
+    if (!begonnen.length) MESS.forEach(([k]) => offen.push('m_' + k + '_mw'));
+    for (const [k] of begonnen) offen.push(...teile(k).filter(leer));
+  }
+  if (leer('ergebnis')) offen.push('ergebnis');
+  if (d.ergebnis === 'maengel' && leer('maengel')) offen.push('maengel');
+  return offen;
+}
+
+// Öffnet das Protokoll als eigene Ebene (geht auch über der Geräteansicht).
+// beiDruck() wird nach "PDF speichern" aufgerufen, beiDebug() nach dem Debug-Knopf.
+function oeffne(ctx, g, { beiDruck, beiDebug }) {
   cssEinbauen();
   const schluessel = 'r2_prot_' + g.id;
   const daten = ctx.fortschritt.lesen(schluessel, {});
   const el = document.createElement('div');
-  const knoepfe = () => `<div class="knoepfe"><button type="button" class="grau leeren">Protokoll leeren</button><button type="button" class="pdf">PDF speichern</button></div>`;
   function zeichne() {
-    el.innerHTML = knoepfe() + html(g, daten) + knoepfe();
+    el.innerHTML = `<div class="pk-oben"><button type="button" class="debug">Debug: richtig ausfüllen</button></div>`
+      + html(g, daten)
+      + `<div class="pk-frage" style="display:none"></div>
+      <div class="pk-leiste"><button type="button" class="grau leeren">Protokoll leeren</button><button type="button" class="pdf">PDF speichern</button></div>`;
     el.querySelectorAll('input').forEach(i => i.addEventListener(i.type === 'radio' ? 'change' : 'input', () => {
       daten[i.name] = i.value; ctx.fortschritt.schreiben(schluessel, daten);
+      el.querySelectorAll(`[name="${i.name}"]`).forEach(x => x.closest('td').classList.remove('offen'));
     }));
-    el.querySelectorAll('.pdf').forEach(b => b.onclick = drucken);
-    el.querySelectorAll('.leeren').forEach(b => b.onclick = () => {
-      if (!confirm('Alle Eingaben in diesem Protokoll löschen?')) return;
+    el.querySelector('.pdf').onclick = () => {
+      const offen = luecken(daten);
+      if (!offen.length) { drucken(); return; }
+      el.querySelectorAll('.offen').forEach(x => x.classList.remove('offen'));
+      for (const n of offen) el.querySelectorAll(`[name="${n}"]`).forEach(x => x.closest('td').classList.add('offen'));
+      frage('Du hast noch nicht alles ausgefüllt. Die offenen Felder sind gelb markiert.', 'Weiter ausfüllen', 'Trotzdem speichern', drucken);
+    };
+    el.querySelector('.leeren').onclick = () => frage('Willst du wirklich alle Eingaben in diesem Protokoll löschen?', 'Abbrechen', 'Ja, leeren', () => {
       for (const k of Object.keys(daten)) delete daten[k];
       ctx.fortschritt.schreiben(schluessel, daten); zeichne();
     });
+    el.querySelector('.debug').onclick = () => {
+      for (const k of Object.keys(daten)) delete daten[k];
+      Object.assign(daten, musterDaten(g));
+      ctx.fortschritt.schreiben(schluessel, daten); zeichne();
+      beiDebug?.();
+    };
+  }
+  // Rückfrage direkt im Protokoll (kein Browser-Dialog)
+  function frage(text, nein, ja, beiJa) {
+    const f = el.querySelector('.pk-frage');
+    f.innerHTML = `${text}<div><button type="button" class="grau">${nein}</button><button type="button">${ja}</button></div>`;
+    f.style.display = 'block';
+    const [b1, b2] = f.querySelectorAll('button');
+    b1.onclick = () => { f.style.display = 'none'; };
+    b2.onclick = () => { f.style.display = 'none'; beiJa(); };
+    f.scrollIntoView({ block: 'nearest' });
   }
   function drucken() {
     const druck = document.getElementById('druck');
@@ -133,7 +182,7 @@ function oeffne(ctx, g, { beiDruck }) {
     beiDruck?.();
   }
   zeichne();
-  ctx.zeigePanel(el, null, { breit: true });
+  ctx.zeigeEbene(el);
 }
 
 // ---------- Musterlösung: ausfüllen und prüfen ----------
@@ -194,5 +243,5 @@ function pruefe(g, d) {
 }
 
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe } });
+Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe, luecken } });
 })();
