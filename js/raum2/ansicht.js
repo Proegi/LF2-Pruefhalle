@@ -5,7 +5,10 @@ const THREE = window.THREE;
 const CSS = `
 .gv{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
 .gv-bild{position:relative;background:linear-gradient(#e9eef3,#c9d2da);border-radius:8px;overflow:hidden;height:min(68vh,600px);cursor:grab}
-.gv-bild canvas{display:block;width:100%;height:100%}
+.gv-bild canvas{display:block;width:100%;height:100%;touch-action:none}
+.gv-wie img{width:100%;border:1px solid #ddd;border-radius:4px;cursor:zoom-in;margin:4px 0}
+.gv-gross{position:absolute;inset:0;background:#fff;display:none;overflow:auto;cursor:zoom-out;z-index:3;padding:8px;box-sizing:border-box}
+.gv-gross img{width:100%;display:block}
 .gv-info{position:absolute;left:10px;top:10px;max-width:58%;background:rgba(255,255,255,.92);border-left:5px solid #004993;border-radius:4px;padding:8px 10px;font-size:13px;pointer-events:none}
 .gv-info b{display:block;color:#004993;font-size:15px;margin-bottom:4px}
 .gv-info ul{margin:0;padding-left:18px}
@@ -28,7 +31,8 @@ const CSS = `
 
 // Kurzanleitung zum Prüfgerät (aufklappbar)
 const WIE_MESSE_ICH = `<div class="gv-box gv-wie"><details><summary>Wie messe ich?</summary>
-  <details><summary>Prüfgerät bedienen</summary><p>Schließ den Prüfling an: Prüfsteckdose am Prüfgerät oder Netzsteckdose hinter dem Prüfplatz. Leg bei Bedarf die Prüfspitze an, indem du am Gerät auf die Stelle klickst. Stell den Drehschalter auf die Messung und drück START. Lies den Wert ab und trag ihn ins Protokoll ein (Tab).</p></details>
+  <details><summary>Welche Messungen? (Ablaufdiagramm)</summary><p>Tippe ein Bild an, dann wird es groß.</p><img class="dia-fluss" alt="Ablaufdiagramm"><img class="dia-erkl" alt="Erklärungen zum Ablaufdiagramm"></details>
+  <details><summary>Prüfgerät bedienen</summary><p>Zieh den Netzstecker des Prüflings im Bild auf die Prüfsteckdose am Prüfgerät oder auf die Netzsteckdose hinter dem Prüfling. Zum Ausstecken ziehst du ihn daneben. Leg bei Bedarf die Prüfspitze an, indem du am Gerät auf die Stelle klickst. Stell den Drehschalter auf die Messung und drück START. Lies den Wert ab und trag ihn ins Protokoll ein (Tab).</p></details>
   <details><summary>R-PE Schutzleiterwiderstand</summary><p>Stecker in die Prüfsteckdose. Prüfspitze an blankes Metall, das mit dem Schutzleiter verbunden ist, zum Beispiel an die Erdungsschraube. Drehschalter auf R-PE, START.</p></details>
   <details><summary>R-ISO Isolationswiderstand</summary><p>Stecker in die Prüfsteckdose, Gerät einschalten. Schutzklasse I: ohne Prüfspitze. Schutzklasse II und III: Prüfspitze an berührbares Metall. Drehschalter auf R-ISO, START.</p></details>
   <details><summary>I-EA Ersatzableitstrom</summary><p>Aufbau wie bei R-ISO: Stecker in die Prüfsteckdose, Gerät einschalten, bei Schutzklasse II Prüfspitze an berührbares Metall. Drehschalter auf I-EA, START.</p></details>
@@ -36,7 +40,7 @@ const WIE_MESSE_ICH = `<div class="gv-box gv-wie"><details><summary>Wie messe ic
   <details><summary>I-ABL Berührungsstrom</summary><p>Stecker in die Netzsteckdose, Gerät einschalten. Prüfspitze an berührbares Metall, das nicht mit dem Schutzleiter verbunden ist. Drehschalter auf I-ABL, START.</p></details>
 </details></div>`;
 
-function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
+function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
   const R2 = window.LF2.r2;
   if (!document.getElementById('gv-css')) {
     const st = document.createElement('style'); st.id = 'gv-css'; st.textContent = CSS; document.head.appendChild(st);
@@ -46,9 +50,10 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   el.innerHTML = `
     <div class="gv-bild">
       <div class="gv-info"><b>${g.name}</b><ul>${g.info.map(i => `<li>${i}</li>`).join('')}</ul></div>
-      <div class="gv-hilfe">Ziehen: drehen · Stecker ziehen: einstecken · Mausrad: zoomen · Klick: Teil benutzen</div>
+      <div class="gv-hilfe">Ziehen: drehen · Stecker ziehen: einstecken · Mausrad oder zwei Finger: zoomen · Klick oder Tippen: Teil benutzen</div>
       <div class="gv-tipp"></div>
       <div class="gv-status"></div>
+      <div class="gv-gross" title="Tippen oder klicken zum Schließen"></div>
     </div>
     <div class="gv-rechts"></div>`;
   const bild = el.querySelector('.gv-bild');
@@ -154,8 +159,13 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
     status(ziel === 'netz' ? 'Loslassen: in die Netzsteckdose' : ziel === 'pruefdose' ? 'Loslassen: in die Prüfsteckdose am Prüfgerät' : 'Zieh den Stecker auf die Netzsteckdose oder auf das Prüfgerät.');
   }
 
+  const zeiger = new Map(); let pinch = null;
+  const pinchAbstand = () => { const [a, b] = [...zeiger.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   cv.addEventListener('pointerdown', e => {
     cv.setPointerCapture(e.pointerId);
+    zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zeiger.size === 2 && !ziehStecker) { zug = null; pinch = { d: pinchAbstand(), a: abstand }; return; }
+    if (zeiger.size > 1) return;
     if (info && steckerTreffer(e)) {
       verk.weg();
       ziehStecker = { start: info.gruppe.getWorldPosition(new THREE.Vector3()), pos: info.gruppe.position.clone(), rot: info.gruppe.rotation.clone(), kabel: null, x: e.clientX, y: e.clientY, weg: 0 };
@@ -165,6 +175,8 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
     zug = { x: e.clientX, y: e.clientY, weg: 0 };
   });
   cv.addEventListener('pointermove', e => {
+    if (zeiger.has(e.pointerId)) zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && zeiger.size === 2) { abstand = Math.min(5.5, Math.max(0.7, pinch.a * pinch.d / Math.max(20, pinchAbstand()))); return; }
     if (ziehStecker) { ziehStecker.weg += Math.abs(e.clientX - ziehStecker.x) + Math.abs(e.clientY - ziehStecker.y); ziehStecker.x = e.clientX; ziehStecker.y = e.clientY; if (ziehStecker.weg > 4) steckerZiehen(e); return; }
     if (zug) {
       const dx = e.clientX - zug.x, dy = e.clientY - zug.y;
@@ -186,7 +198,12 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
       tipp.style.left = (e.clientX - r.left + 14) + 'px'; tipp.style.top = (e.clientY - r.top + 10) + 'px';
     } else tipp.style.display = 'none';
   });
+  const zeigerWeg = (e) => { zeiger.delete(e.pointerId); if (zeiger.size < 2) pinch = null; };
+  cv.addEventListener('pointercancel', e => { zeigerWeg(e); zug = null; });
   cv.addEventListener('pointerup', e => {
+    const warPinch = !!pinch || zeiger.size > 1;
+    zeigerWeg(e);
+    if (warPinch) { zug = null; return; }
     if (ziehStecker) {
       const ziel = zielVon(e);
       if (ziehStecker.kabel) { szene.remove(ziehStecker.kabel); ziehStecker.kabel.geometry.dispose(); }
@@ -226,7 +243,20 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   }
 
   // ---------- rechte Spalte ----------
+  if (protokoll) {
+    const pb = document.createElement('div'); pb.className = 'gv-box';
+    pb.innerHTML = '<button type="button" style="width:100%;font-size:14px;padding:9px">Prüfprotokoll öffnen (Tab)</button>';
+    pb.querySelector('button').onclick = protokoll; rechts.appendChild(pb);
+  }
   rechts.insertAdjacentHTML('beforeend', WIE_MESSE_ICH);
+  {
+    const dia = R2.diagramm.bilder(), gross = el.querySelector('.gv-gross');
+    for (const [cls, c] of [['.dia-fluss', dia.fluss], ['.dia-erkl', dia.erkl]]) {
+      const img = rechts.querySelector(cls); img.src = c.toDataURL();
+      img.onclick = () => { gross.innerHTML = ''; const i = img.cloneNode(); i.style.cursor = 'zoom-out'; gross.appendChild(i); gross.style.display = 'block'; };
+    }
+    gross.onclick = () => { gross.style.display = 'none'; };
+  }
   let bedien = null;
   if (hatMessgeraet) {
     const mgBox = document.createElement('div'); rechts.appendChild(mgBox);
@@ -236,10 +266,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
   }
   const anschluss = document.createElement('div');
   anschluss.className = 'gv-box';
-  anschluss.innerHTML = `<h4>Netzstecker des Prüflings</h4><div style="margin-bottom:4px;color:#545454">Zieh den Stecker im Bild auf die Netzsteckdose oder auf das Prüfgerät, oder nimm die Knöpfe.</div>
-    <button type="button" data-s="pruefdose">In die Prüfsteckdose</button>
-    <button type="button" data-s="netz">In die Netzsteckdose</button>
-    <button type="button" data-s="aus">Ausstecken</button>
+  anschluss.innerHTML = `<h4>Netzstecker des Prüflings</h4><div class="steckText"></div>
     <h4 style="margin-top:10px">Prüfspitze</h4>
     <div class="sondeText"></div>
     <button type="button" class="sondeWeg">Prüfspitze abnehmen</button>`;
@@ -251,11 +278,12 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen }) {
     status(ziel === 'pruefdose' && g.sk === 3 ? 'Über den Prüfadapter an die Prüfsteckdose angeschlossen.' : '');
     aktualisiere();
   }
-  anschluss.querySelectorAll('[data-s]').forEach(b => b.onclick = () => stecke(b.dataset.s));
+
   anschluss.querySelector('.sondeWeg').onclick = () => { z.sonde = null; z.sondePunkt = null; spitze.visible = false; z.anzeige = null; status('Prüfspitze abgenommen.'); aktualisiere(); };
 
   function aktualisiere() {
-    anschluss.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('an', b.dataset.s === z.stecker));
+    anschluss.querySelector('.steckText').textContent = { aus: 'ausgesteckt', pruefdose: 'steckt in der Prüfsteckdose des Prüfgeräts', netz: 'steckt in der Netzsteckdose' }[z.stecker]
+      + '. Zum Umstecken ziehst du den Stecker im Bild an die neue Stelle.';
     anschluss.querySelector('.sondeText').textContent = z.sonde ? 'liegt an: ' + z.sonde.userData.name
       : (hatMessgeraet ? 'nicht angelegt. Klicke am Gerät auf die Stelle, an die du sie hältst.' : 'Nur mit Messgerät.');
     modell.setzeBetrieb(R2.imBetrieb(g, z));
