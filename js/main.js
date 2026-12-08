@@ -30,7 +30,7 @@ const sonne = new THREE.DirectionalLight(0xffffff, 1.2);
 sonne.position.set(10, 20, 8);
 szene.add(sonne);
 
-const kamera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 200);
+const kamera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 400);
 addEventListener('resize', () => {
   kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -54,16 +54,19 @@ for (const t of [armL, armR, beinL, beinR]) { t.geometry = t.geometry.clone(); t
 figur.add(torso, kopf, gesicht, armL, armR, beinL, beinR);
 szene.add(figur);
 
-const spieler = { x: 0, y: 0, z: 8, vy: 0, richtung: Math.PI, radius: 0.45 };
+const spieler = { x: 0, y: 0, z: 14, vy: 0, richtung: Math.PI, radius: 0.45 };
 
 // ---------- Eingabe ----------
 const tasten = new Set();
+const tastenAktionen = {};   // code -> [fn], von Räumen über ctx.taste() angemeldet
+const jedesBildListe = [];   // fn(dt), von Räumen über ctx.jedesBild() angemeldet
 let kamYaw = 0, kamPitch = 0.45, kamAbstand = 7;
 let panelOffen = false;
 addEventListener('keydown', e => {
   if (panelOffen) { if (e.key === 'Escape') schliessePanel(); return; }
   tasten.add(e.code);
   if (e.code === 'KeyE') benutze();
+  for (const f of tastenAktionen[e.code] || []) f();
   if (e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => tasten.delete(e.code));
@@ -76,13 +79,15 @@ addEventListener('pointermove', e => {
   kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + (e.clientY - ziehen.y) * 0.004));
   ziehen = { x: e.clientX, y: e.clientY };
 });
-renderer.domElement.addEventListener('wheel', e => { kamAbstand = Math.min(12, Math.max(3, kamAbstand + e.deltaY * 0.005)); }, { passive: true });
+renderer.domElement.addEventListener('wheel', e => { kamAbstand = Math.min(16, Math.max(3, kamAbstand + e.deltaY * 0.005)); }, { passive: true });
 
 // ---------- Panel (Aufgabenfenster) ----------
 const panel = document.getElementById('panel');
 const panelInhalt = document.getElementById('panelInhalt');
 let panelBeimSchliessen = null;
-function zeigePanel(html, beimSchliessen = null) {
+function zeigePanel(html, beimSchliessen = null, { breit = false } = {}) {
+  panel.classList.toggle('breit', breit);
+  if (panelOffen && panelBeimSchliessen) { const f = panelBeimSchliessen; panelBeimSchliessen = null; f(); }
   panelInhalt.innerHTML = '';
   if (typeof html === 'string') panelInhalt.innerHTML = html; else panelInhalt.appendChild(html);
   panel.style.display = 'flex';
@@ -104,6 +109,7 @@ function naechsteStation() {
   let beste = null, bd = Infinity;
   for (const s of stationen) {
     const d = Math.hypot(s.x - spieler.x, s.z - spieler.z);
+    if (s.aktiv && !s.aktiv()) continue;
     if (d < (s.reichweite ?? 1.8) && d < bd) { beste = s; bd = d; }
   }
   return beste;
@@ -134,7 +140,20 @@ function erstelleCtx(raum) {
       stationen.push(s);
       return s;
     },
-    zeigePanel, schliessePanel,
+    // Unsichtbarer Interaktionspunkt (für eigene Modelle). titel darf eine Funktion sein,
+    // aktiv() kann den Punkt zeitweise abschalten.
+    interaktion({ x, z, titel, aktion, reichweite, aktiv }) {
+      const s = { x, z, titel, aktion, reichweite, aktiv };
+      stationen.push(s);
+      return s;
+    },
+    // Unsichtbare Sperre für den Spieler
+    sperre(x1, z1, x2, z2, hoehe = 99) { welt.kollider.push({ x1, x2, z1, z2, y2: hoehe }); },
+    taste(code, f) { (tastenAktionen[code] ||= []).push(f); },
+    jedesBild(f) { jedesBildListe.push(f); },
+    spieler, haende: { links: armL, rechts: armR },
+    ortVon, kameraHindernisse: welt.kameraHindernisse,
+    zeigePanel, schliessePanel, panelOffen: () => panelOffen,
   };
   return ctx;
 }
@@ -209,7 +228,7 @@ function schritt(dt) {
   figur.rotation.y = spieler.richtung;
   laufzeit += laeuft ? dt * 10 : 0;
   const schwung = laeuft ? Math.sin(laufzeit) * 0.6 : 0;
-  armL.rotation.x = schwung; armR.rotation.x = -schwung;
+  armL.rotation.x = armL.userData.halten ?? schwung; armR.rotation.x = armR.userData.halten ?? -schwung;
   beinL.rotation.x = -schwung; beinR.rotation.x = schwung;
 
   // Kamera hinter der Figur, nicht durch Wände
@@ -223,9 +242,10 @@ function schritt(dt) {
   kamera.lookAt(ziel);
 
   // Stationen drehen, Hinweis zeigen
-  for (const s of stationen) { s.wuerfel.rotation.y += dt; s.wuerfel.position.y = 1.6 + Math.sin(performance.now() / 400 + s.x) * 0.08; }
+  for (const f of jedesBildListe) f(dt);
+  for (const s of stationen) { if (!s.wuerfel) continue; s.wuerfel.rotation.y += dt; s.wuerfel.position.y = 1.6 + Math.sin(performance.now() / 400 + s.x) * 0.08; }
   const s = naechsteStation();
-  if (s && !panelOffen) { hinweis.textContent = 'E: ' + s.titel; hinweis.style.display = 'block'; }
+  if (s && !panelOffen) { hinweis.textContent = 'E: ' + (typeof s.titel === 'function' ? s.titel() : s.titel); hinweis.style.display = 'block'; }
   else hinweis.style.display = 'none';
 
   ortAnzeige.textContent = ortVon(spieler.x, spieler.z).name;
@@ -238,6 +258,8 @@ function schleife(jetzt) {
   renderer.render(szene, kamera);
   requestAnimationFrame(schleife);
 }
+// Zugriff für Tests in der Browserkonsole
+window.LF2.spiel = { spieler, kamera: (yaw, pitch, abstand) => { kamYaw = yaw; kamPitch = pitch; if (abstand) kamAbstand = abstand; }, benutze };
 document.getElementById('laden').remove();
 requestAnimationFrame(schleife);
 

@@ -11,15 +11,22 @@ Die Schülerinnen und Schüler (SuS) steuern eine Klötzchenfigur in der dritten
 
 Veröffentlicht über GitHub Pages: https://proegi.github.io/LF2-Pruefhalle/
 
+## Wer macht was
+
+- Kollege: Startraum und Raum 1 (`js/raeume/startraum.js`, `js/raeume/raum1.js`)
+- Lehrkraft (Repo-Inhaber): Raum 2 "Prüfhalle" und Raum 3 (`js/raeume/raum2.js` mit `js/raum2/`, `js/raeume/raum3.js`)
+
+Fremde Räume nicht verändern. Wenn für den eigenen Raum etwas am Spielkern fehlt, im Pull Request beschreiben.
+
 ## Wichtigste Regeln
 
-1. Eigener Branch. Arbeite nie direkt auf `main`. Lege einen eigenen Branch an (z. B. `kollege/raum2`), committe dort und stelle einen Pull Request. `main` ist das, was auf GitHub Pages live läuft.
+1. Eigener Branch. Arbeite nie direkt auf `main`. Lege einen eigenen Branch an (z. B. `kollege/raum1`), committe dort und stelle einen Pull Request. `main` ist das, was auf GitHub Pages live läuft.
 2. Minimalistisches, aber erkennbares 3D. Wir arbeiten vorerst bewusst schlicht: Quader und einfache Grundkörper, flache Farben, kein Texturen-Aufwand, keine Postprocessing-Effekte, keine Addons. Gegenstände müssen trotzdem erkennbar sein (ein Scheinwerfer muss als Scheinwerfer, eine Kabeltrommel als Kabeltrommel durchgehen). Die aufwendige grafische Überarbeitung mit three.js (Licht, Schatten, Materialien, Effekte) kommt erst später und wird ausdrücklich angesagt. Bis dahin nicht vorgreifen.
-3. Ein Raum, eine Datei. Jeder Raum steckt in `js/raeume/<raum>.js`. So können mehrere Leute parallel an verschiedenen Räumen arbeiten, ohne sich in die Quere zu kommen. Änderungen an `js/main.js` oder `js/welt.js` (Spielkern, Grundriss) nur, wenn wirklich nötig, und im Pull Request begründen.
+3. Ein Raum, eigene Dateien. Jeder Raum steckt in `js/raeume/<raum>.js`, größere Räume lagern Teile in einen eigenen Ordner aus (z. B. `js/raum2/`). So können mehrere Leute parallel an verschiedenen Räumen arbeiten, ohne sich in die Quere zu kommen. Änderungen an `js/main.js` oder `js/welt.js` (Spielkern, Grundriss) nur, wenn wirklich nötig, und im Pull Request begründen.
 
 ## Technik
 
-- three.js 0.170.0 über Import-Map von unpkg (nur Kernmodul, siehe `index.html`). Derzeit nur `BoxGeometry`, `MeshLambertMaterial`, `CanvasTexture` für Schilder.
+- three.js 0.170.0 über Import-Map von unpkg (nur Kernmodul, siehe `index.html`). Derzeit nur einfache Grundkörper (`BoxGeometry`, `CylinderGeometry`, `ConeGeometry`), `MeshLambertMaterial`, `CanvasTexture` für Schilder und Bilder.
 - three.js wird in `index.html` als Modul geladen und als `window.THREE` bereitgestellt. Die Spieldateien sind klassische Skripte (keine ES-Module, kein `import`/`export`), damit `index.html` auch per Doppelklick ohne Webserver startet. Jede Datei ist in `(() => { ... })();` gekapselt und meldet sich über `window.LF2` an. Neue Dateien in die Liste `DATEIEN` in `index.html` eintragen.
 - Kein Build-Schritt, keine npm-Abhängigkeiten.
 - Spielstand in `localStorage` mit Präfix `lf2spiel_`.
@@ -30,26 +37,34 @@ Veröffentlicht über GitHub Pages: https://proegi.github.io/LF2-Pruefhalle/
 index.html            Seite, HUD, Aufgabenfenster, Import-Map
 js/main.js            Spielkern: Figur, Steuerung, Kamera, Kollision, Stationen, Fortschritt
 js/welt.js            Grundriss: Böden, Wände, Türen, Türschilder (RAEUME, FLUR)
-js/raeume/startraum.js
-js/raeume/raum1.js
-js/raeume/raum2.js
-js/raeume/raum3.js
+js/raeume/startraum.js  Kollege
+js/raeume/raum1.js      Kollege
+js/raeume/raum2.js      Prüfhalle: Aufbau, Förderband, Pult, Katapult, Wichtel, Sirenen, Ablauf
+js/raum2/geraete.js     Prüfhalle: Gerätedaten und 3D-Modelle der Prüflinge
+js/raum2/messung.js     Prüfhalle: Messlogik und Bedienfeld des Prüfgeräts
+js/raum2/protokoll.js   Prüfhalle: Prüfprotokoll mit Druckansicht
+js/raum2/ansicht.js     Prüfhalle: Geräteansicht (drehen, Prüfspitze, Stecker)
+js/raum2/bild_amprobe.js Prüfhalle: Ablaufdiagramm als eingebettetes Bild
+js/raeume/raum3.js      Lehrkraft
 ```
 
 Grundriss (Meter, Draufsicht, Norden oben, z wird nach Süden größer):
 
 ```
- x: -18        -6         6         18
-     +---------+---------+---------+   z = -14
-     | Raum 1  | Raum 2  | Raum 3  |
-     +---[ ]---+---[ ]---+---[ ]---+   z = -2
-     |             Flur            |
-     +---------+---[ ]---+---------+   z = 2
-               |Startraum|
-               +---------+             z = 12
+ x: -36                    0                    36
+     +--------------------+--------------------+   z = -31
+     |                    |                    |
+     |     Prüfhalle      |       Raum 3       |
+     |     (Raum 2)       |                    |
+     +---------------[ ]--+--[ ]---------------+   z = -3   Türen bei x = -6 und x = 6
+     |                   Flur                  |
+     +----[ ]-----+----[ ]----+----------------+   z = 3    Türen bei x = -23 und x = 0
+     |            | Startraum |                     Startraum bis z = 21
+     |   Raum 1   +-----------+                     Raum 1 bis z = 27
+     +------------+                                 Raum 1: x -36 bis -10, Startraum: x -10 bis 10
 ```
 
-Türen sind 3 m breit und 3 m hoch, Wände 4 m hoch.
+Türen sind 3 m breit und 3 m hoch, Wände 5 m hoch. Fenster und Klappen stehen in `OEFFNUNGEN` in `js/welt.js`.
 
 ## Schnittstelle für Räume
 
@@ -62,6 +77,13 @@ Jede Raumdatei registriert sich mit `window.LF2.raeume.<raumId> = { aufbauen };`
 - `ctx.zeigePanel(htmlOderElement, beimSchliessen)` / `ctx.schliessePanel()`: Aufgabenfenster (Steuerung ist währenddessen gesperrt)
 - `ctx.fortschritt`: `lesen(k)`, `schreiben(k, v)`, `istErledigt(raumId)`, `erledigt(raumId)` (zählt im HUD)
 - `ctx.gruppe`: `THREE.Group` des Raums, `ctx.THREE`: three.js
+- `ctx.interaktion({ x, z, titel, aktion, reichweite, aktiv })`: unsichtbarer Interaktionspunkt für eigene Modelle (`titel` darf eine Funktion sein, `aktiv()` schaltet ihn zeitweise ab)
+- `ctx.sperre(x1, z1, x2, z2)`: unsichtbare Wand für die Spielfigur
+- `ctx.taste(code, f)`: eigene Taste (z. B. `'KeyQ'`), `ctx.jedesBild(f(dt))`: Animation pro Bild
+- `ctx.spieler` (Position), `ctx.haende.links/rechts` (Arme der Figur, `userData.halten` hält den Arm fest), `ctx.ortVon(x, z)`, `ctx.panelOffen()`
+- `ctx.zeigePanel(inhalt, beimSchliessen, { breit: true })` für ein breites Fenster
+
+Für Tests in der Browserkonsole: `LF2.spiel.spieler` (Position setzen), `LF2.spiel.kamera(yaw, pitch, abstand)`, `LF2.spiel.benutze()`.
 
 Ein Raum gilt als geschafft, wenn er `ctx.fortschritt.erledigt('<raumId>')` aufruft.
 

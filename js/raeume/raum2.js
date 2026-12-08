@@ -1,15 +1,631 @@
 (() => {
 const THREE = window.THREE;
-// Raum 2: Platzhalter. Hier entstehen Aufbau und Aufgabe dieses Raums.
-// Alles über ctx bauen (ctx.box, ctx.station, ctx.schild, ctx.zeigePanel, ctx.fortschritt).
+// Raum 2: Prüfhalle (DIN VDE 0701/0702)
+// Geräte kommen über das Förderband auf den Prüfplatz. SuS untersuchen und messen sie,
+// füllen das Protokoll aus, speichern es als PDF und entscheiden am Pult:
+// grün = besteht (Wichtel packen ins Case), rot = durchgefallen (Katapult durchs Fenster).
+//
+// Grundriss Prüfhalle: x -36..0, z -31..-3 (Norden = -z). Tür zum Flur bei x = -6.
+
+const BAND_Y = 0.9;                       // Oberkante Förderband
+const BAND_TEMPO = 3.5;                   // m/s
+const PRUEFPLATZ = { x: -22, z: -20 };
+const BAND_ENDE_X = -9;                   // Ende Hauptband (Richtung Katapult)
+const ZWEIG_ENDE_Z = -26;                 // Ende Abzweig (Richtung Wichtel)
+const CASE_POS = { x: -22, z: -27.4 };
+const WICHTELTUER = { x: -36, z: -27 };
+const KATAPULT = { x: -7, z: -21.2, y: 1.5 };
+
 function aufbauen(ctx) {
-  const { mitte } = ctx;
-  ctx.station({
-    x: mitte.x, z: mitte.z, titel: 'Raum 2 untersuchen',
-    aktion() {
-      ctx.zeigePanel('<h2>Raum 2</h2><p>Dieser Raum ist noch im Bau.</p>');
-    },
+  const R2 = window.LF2.r2;
+  const G = ctx.gruppe;
+  const mat = (farbe, extra = {}) => new THREE.MeshLambertMaterial({ color: farbe, ...extra });
+  const mesh = (geo, farbe, x, y, z, extra) => { const m = new THREE.Mesh(geo, mat(farbe, extra)); m.position.set(x, y, z); G.add(m); return m; };
+  const quader = (w, h, d, farbe, x, y, z, extra) => mesh(new THREE.BoxGeometry(w, h, d), farbe, x, y, z, extra);
+
+  // ---------- Zustand ----------
+  const zustaende = {};                    // Messzustand je Gerät (nur für diese Sitzung)
+  let index = ctx.fortschritt.lesen('r2_index', 0);
+  let phase = 'leer';                      // leer | anliefern | bereit | auswertung | fertig
+  let aktuell = null;                      // { g, modell }
+  let hatMessgeraet = false, hatKlemmbrett = false;
+  const geraet = () => R2.GERAETE[index];
+  const frei = () => !!geraet() && ctx.fortschritt.lesen('r2_frei_' + geraet().id, false);
+
+  // ---------- kleine Animationshilfe ----------
+  const tweens = new Set();
+  const tween = (dauer, f) => new Promise(ok => tweens.add({ t: 0, dauer, f, ok }));
+  const warte = (s) => tween(s, () => {});
+  const glatt = (t) => t * t * (3 - 2 * t);
+  ctx.jedesBild(dt => {
+    for (const tw of [...tweens]) {
+      tw.t += dt;
+      const p = Math.min(1, tw.t / tw.dauer);
+      tw.f(p, dt);
+      if (p >= 1) { tweens.delete(tw); tw.ok(); }
+    }
   });
+
+  // ---------- Hinweise und Anzeigen ----------
+  const meldung = document.createElement('div');
+  meldung.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#004993;color:#fff;padding:10px 18px;border-radius:8px;font-size:15px;max-width:70vw;text-align:center;display:none;z-index:5;box-shadow:0 3px 10px rgba(0,0,0,.3)';
+  document.body.appendChild(meldung);
+  let meldungTimer = null;
+  function melde(text, sekunden = 4) {
+    meldung.textContent = text; meldung.style.display = 'block';
+    clearTimeout(meldungTimer); meldungTimer = setTimeout(() => { meldung.style.display = 'none'; }, sekunden * 1000);
+  }
+  const hud = document.createElement('div');
+  hud.style.cssText = 'position:fixed;left:12px;top:70px;background:rgba(255,255,255,.9);border-radius:8px;padding:6px 12px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.2);display:none';
+  document.body.appendChild(hud);
+  function zeigeHud() {
+    const imRaum = ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id === 'raum2';
+    const dabei = [hatMessgeraet && 'Messgerät', hatKlemmbrett && 'Klemmbrett (Q)'].filter(Boolean);
+    if (!imRaum && !dabei.length) { hud.style.display = 'none'; return; }
+    hud.style.display = 'block';
+    hud.innerHTML = (imRaum ? `Geprüfte Geräte: <b>${Math.min(index, R2.GERAETE.length)} / ${R2.GERAETE.length}</b><br>` : '')
+      + 'Dabei: ' + (dabei.length ? dabei.join(', ') : 'nichts');
+  }
+  // Binde (Banner quer über den Bildschirm)
+  const binde = document.createElement('div');
+  binde.style.cssText = 'position:fixed;left:-5%;right:-5%;top:38%;transform:rotate(-4deg);background:#b32c22;color:#fff;text-align:center;padding:22px 10%;font-size:26px;font-weight:800;box-shadow:0 8px 30px rgba(0,0,0,.5);display:none;z-index:6;border-top:6px solid #f2c200;border-bottom:6px solid #f2c200;cursor:pointer';
+  document.body.appendChild(binde);
+  function zeigeBinde(html, sekunden = 7) {
+    binde.innerHTML = html; binde.style.display = 'block';
+    return new Promise(ok => {
+      const zu = () => { binde.style.display = 'none'; binde.onclick = null; ok(); };
+      binde.onclick = zu; setTimeout(zu, sekunden * 1000);
+    });
+  }
+
+  // ---------- Förderbänder ----------
+  function bandTextur() {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const x = c.getContext('2d'); x.fillStyle = '#1b1b1b'; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = '#2f2f2f'; for (let i = 0; i < 64; i += 16) x.fillRect(i, 0, 6, 64);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+  const bandHaupt = bandTextur(), bandZweig = bandTextur();
+  const baender = { haupt: false, zweig: false };
+  // Hauptband entlang x
+  const hauptLaenge = BAND_ENDE_X - (-36);
+  ctx.box(hauptLaenge, BAND_Y - 0.1, 1.5, 0x5b6067, (-36 + BAND_ENDE_X) / 2, 0, PRUEFPLATZ.z);
+  bandHaupt.repeat.set(hauptLaenge / 0.6, 1);
+  const hb = new THREE.Mesh(new THREE.BoxGeometry(hauptLaenge, 0.1, 1.3), new THREE.MeshLambertMaterial({ map: bandHaupt }));
+  hb.position.set((-36 + BAND_ENDE_X) / 2, BAND_Y - 0.05, PRUEFPLATZ.z); G.add(hb);
+  // Abzweig entlang z
+  const zweigLaenge = PRUEFPLATZ.z - 0.75 - ZWEIG_ENDE_Z;
+  ctx.box(1.5, BAND_Y - 0.1, zweigLaenge, 0x5b6067, PRUEFPLATZ.x, 0, ZWEIG_ENDE_Z + zweigLaenge / 2);
+  bandZweig.repeat.set(1, zweigLaenge / 0.6); bandZweig.rotation = Math.PI / 2;
+  const zb = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, zweigLaenge), new THREE.MeshLambertMaterial({ map: bandZweig }));
+  zb.position.set(PRUEFPLATZ.x, BAND_Y - 0.05, ZWEIG_ENDE_Z + zweigLaenge / 2); G.add(zb);
+  // Seitenleisten und Rollenköpfe
+  for (const dz of [-0.78, 0.78]) quader(hauptLaenge, 0.12, 0.06, 0x8a9099, (-36 + BAND_ENDE_X) / 2, BAND_Y + 0.02, PRUEFPLATZ.z + dz);
+  ctx.jedesBild(dt => {
+    if (baender.haupt) bandHaupt.offset.x -= dt * BAND_TEMPO / 0.6;
+    if (baender.zweig) bandZweig.offset.x -= dt * BAND_TEMPO / 0.6;
+  });
+  // Prüfplatz: isolierende Prüfunterlage mit Warnmarkierung
+  quader(2.2, 0.03, 1.3, 0x3f6b52, PRUEFPLATZ.x, BAND_Y + 0.015, PRUEFPLATZ.z);
+  const warnTex = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 16;
+    const x = c.getContext('2d'); x.fillStyle = '#f2c200'; x.fillRect(0, 0, 128, 16); x.fillStyle = '#111';
+    for (let i = -16; i < 128; i += 16) { x.beginPath(); x.moveTo(i, 16); x.lineTo(i + 8, 0); x.lineTo(i + 16, 0); x.lineTo(i + 8, 16); x.fill(); }
+    return new THREE.CanvasTexture(c);
+  })();
+  for (const dz of [-0.8, 0.8]) { const w = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.07), new THREE.MeshLambertMaterial({ map: warnTex })); w.position.set(PRUEFPLATZ.x, BAND_Y + 0.04, PRUEFPLATZ.z + dz); G.add(w); }
+  const sPruef = ctx.schild('Prüfplatz', '#f39100', 2.0, 0.45);
+  sPruef.position.set(PRUEFPLATZ.x, 2.9, PRUEFPLATZ.z);
+  for (const dx of [-1.1, 1.1]) quader(0.08, 3, 0.08, 0x8a9099, PRUEFPLATZ.x + dx, 0, PRUEFPLATZ.z - 0.8).position.y = 1.5;
+  quader(2.3, 0.08, 0.08, 0x8a9099, PRUEFPLATZ.x, 3.0, PRUEFPLATZ.z - 0.8);
+  sPruef.position.z = PRUEFPLATZ.z - 0.75;
+  // Anlieferklappe: Lamellenvorhang
+  for (let i = 0; i < 6; i++) {
+    const l = quader(0.02, 1.9, 0.36, 0x6f8fa8, -35.85, 1.65, -21.0 + i * 0.4, { transparent: true, opacity: 0.55 });
+    l.userData.lamelle = true;
+  }
+
+  // ---------- Netzsteckdose ----------
+  ctx.box(0.4, 1.25, 0.35, 0x6d737a, -24.7, 0, -18.4);
+  quader(0.3, 0.3, 0.02, 0xeeeeee, -24.7, 1.0, -18.22);
+  const dose = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 24), 0xf5f5f5, -24.7, 1.0, -18.2); dose.rotation.x = Math.PI / 2;
+  const sDose = ctx.schild('Netz 230 V', '#b32c22', 0.6, 0.16); sDose.position.set(-24.7, 1.23, -18.215);
+
+  // ---------- Entscheidungspult ----------
+  const PULT = { x: -18.6, z: -17.8 };
+  ctx.box(1.7, 1.0, 0.8, 0x3a3f45, PULT.x, 0, PULT.z);
+  quader(1.6, 0.04, 0.7, 0x23272b, PULT.x, 1.02, PULT.z);
+  const knopfG = mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.1, 28), 0x16a34a, PULT.x - 0.4, 1.09, PULT.z);
+  const knopfR = mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.1, 28), 0xc81e1e, PULT.x + 0.4, 1.09, PULT.z);
+  const deckel = [];
+  for (const dx of [-0.4, 0.4]) {
+    const piv = new THREE.Group(); piv.position.set(PULT.x + dx, 1.04, PULT.z - 0.27); G.add(piv);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.52), mat(0xf2c200, { transparent: true, opacity: 0.75 }));
+    d.position.set(0, 0.1, 0.26); piv.add(d);
+    deckel.push(piv);
+  }
+  const sPult = ctx.schild('besteht    fällt durch', '#202020', 1.6, 0.2);
+  sPult.position.set(PULT.x, 0.85, PULT.z + 0.41);
+  let deckelOffen = 0;
+  ctx.jedesBild(dt => {
+    const ziel = frei() && phase === 'bereit' ? 1 : 0;
+    deckelOffen += Math.sign(ziel - deckelOffen) * Math.min(Math.abs(ziel - deckelOffen), dt * 2);
+    for (const d of deckel) d.rotation.x = -1.9 * glatt(deckelOffen);
+  });
+
+  // ---------- Katapult ----------
+  const K = KATAPULT;
+  ctx.box(1.8, 0.4, 2.6, 0x7a5230, K.x, 0, K.z + 0.4);
+  for (const dx of [-0.75, 0.75]) ctx.box(0.2, K.y - 0.4, 0.3, 0x6a4526, K.x + dx, 0.4, K.z);
+  quader(1.7, 0.12, 0.12, 0x444444, K.x, K.y, K.z);
+  const arm = new THREE.Group(); arm.position.set(K.x, K.y, K.z); G.add(arm);
+  const armBalken = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 2.2), mat(0x8b5e34)); armBalken.position.z = 0.35; arm.add(armBalken);
+  const loeffel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.9), mat(0x6a4526)); loeffel.position.set(0, 0.06, 1.25); arm.add(loeffel);
+  for (const [w, d, x, z] of [[0.9, 0.3, 0, 1.7], [0.9, 0.3, 0, 0.8], [0.06, 0.3, -0.45, 1.25], [0.06, 0.3, 0.45, 1.25]]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d === 0.3 && x === 0 ? 0.06 : 0.9), mat(0x6a4526)); r.position.set(x, 0.18, z); arm.add(r);
+  }
+  const gegengewicht = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), mat(0x55595e)); gegengewicht.position.set(0, -0.2, -0.8); arm.add(gegengewicht);
+  const ARM_RUHE = 0.33;
+  arm.rotation.x = ARM_RUHE;
+  const sKat = ctx.schild('Ausschuss', '#b32c22', 1.4, 0.35); sKat.position.set(K.x, 2.9, -30.8);
+  // Fensterrahmen
+  for (const [w, h, x, y] of [[4.3, 0.15, -7, 1.8], [4.3, 0.15, -7, 4.3], [0.15, 2.6, -9.05, 3.05], [0.15, 2.6, -4.95, 3.05]])
+    quader(w, h, 0.4, 0x8a9099, x, y, -31);
+
+  // ---------- Case und Wichtel ----------
+  const sCase = ctx.schild('Bestanden', '#16a34a', 1.4, 0.35); sCase.position.set(-22, 2.9, -30.8);
+  const sTuer = ctx.schild('Nur für Wichtel', '#1d6b2a', 1.6, 0.3); sTuer.position.set(-35.82, 1.75, WICHTELTUER.z); sTuer.rotation.y = Math.PI / 2;
+  quader(0.1, 0.1, 1.8, 0x1d6b2a, -35.84, 1.45, WICHTELTUER.z);
+  function baueCase() {
+    const c = new THREE.Group();
+    const korpus = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.7, 1.0), mat(0x1a1a1a)); korpus.position.y = 0.35; c.add(korpus);
+    for (const [x, z] of [[-0.65, -0.5], [0.65, -0.5], [-0.65, 0.5], [0.65, 0.5]]) {
+      const k = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.06), mat(0xc9ccd0)); k.position.set(x, 0.36, z); c.add(k);
+    }
+    for (const y of [0.02, 0.7]) { const l = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.04, 1.04), mat(0xc9ccd0)); l.position.y = y; c.add(l); }
+    const piv = new THREE.Group(); piv.position.set(0, 0.72, -0.5); c.add(piv);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.2, 1.0), mat(0x1f1f1f)); lid.position.set(0, 0.1, 0.5); piv.add(lid);
+    const lidRand = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.04, 1.04), mat(0xc9ccd0)); lidRand.position.set(0, 0.2, 0.5); piv.add(lidRand);
+    piv.rotation.x = -1.8;
+    c.userData.deckel = piv;
+    for (const x of [-0.45, 0.45]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), mat(0x333333)); r.rotation.x = Math.PI / 2; r.position.set(x, 0.0, 0.52); c.add(r); }
+    G.add(c); return c;
+  }
+  function baueWichtel() {
+    const w = new THREE.Group();
+    const teile = [];
+    const t = (geo, farbe, x, y, z) => { const m = new THREE.Mesh(geo, mat(farbe)); m.position.set(x, y, z); w.add(m); teile.push(m); m.userData.farbe = farbe; return m; };
+    const beinL = t(new THREE.BoxGeometry(0.13, 0.3, 0.14), 0x1d5f26, -0.08, 0.15, 0);
+    const beinR = t(new THREE.BoxGeometry(0.13, 0.3, 0.14), 0x1d5f26, 0.08, 0.15, 0);
+    t(new THREE.BoxGeometry(0.36, 0.36, 0.24), 0x2ea043, 0, 0.48, 0);
+    t(new THREE.BoxGeometry(0.38, 0.05, 0.26), 0x5a3a1a, 0, 0.36, 0);
+    const armL = t(new THREE.BoxGeometry(0.1, 0.3, 0.1), 0x2ea043, -0.24, 0.5, 0);
+    const armR = t(new THREE.BoxGeometry(0.1, 0.3, 0.1), 0x2ea043, 0.24, 0.5, 0);
+    t(new THREE.BoxGeometry(0.28, 0.26, 0.26), 0xf0c8a0, 0, 0.8, 0);
+    t(new THREE.BoxGeometry(0.05, 0.05, 0.02), 0x111111, -0.06, 0.83, 0.135);
+    t(new THREE.BoxGeometry(0.05, 0.05, 0.02), 0x111111, 0.06, 0.83, 0.135);
+    t(new THREE.ConeGeometry(0.18, 0.42, 4), 0x1a7a30, 0, 1.13, 0).rotation.y = Math.PI / 4;
+    t(new THREE.SphereGeometry(0.05, 8, 6), 0xf2f2f2, 0, 1.36, 0);
+    w.userData = { teile, beinL, beinR, armL, armR, phase: Math.random() * 6 };
+    G.add(w); return w;
+  }
+  const WICHTEL_HEIM = [{ x: -23.3, z: -27.2 }, { x: -20.7, z: -27.2 }];
+  let wichtel = [];
+  function neueWichtel(ausTuer = false) {
+    wichtel.forEach(w => G.remove(w));
+    wichtel = WICHTEL_HEIM.map((h, i) => {
+      const w = baueWichtel();
+      if (ausTuer) w.position.set(-37 - i * 0.6, 0, WICHTELTUER.z); else w.position.set(h.x, 0, h.z);
+      w.rotation.y = ausTuer ? Math.PI / 2 : 0;
+      return w;
+    });
+  }
+  neueWichtel();
+  function laufAnim(w, dt, tempo = 1) {
+    w.userData.phase += dt * 12 * tempo;
+    const s = Math.sin(w.userData.phase) * 0.6;
+    w.userData.beinL.rotation.x = s; w.userData.beinR.rotation.x = -s;
+    w.userData.armL.rotation.x = -s; w.userData.armR.rotation.x = s;
+  }
+  function stehAnim(w) { for (const k of ['beinL', 'beinR', 'armL', 'armR']) w.userData[k].rotation.x = 0; }
+  // Wichtel laufen zu Zielpunkten (gleichzeitig)
+  function wichtelGehen(ziele, tempo = 1.6) {
+    const starts = wichtel.map(w => w.position.clone());
+    const dauer = Math.max(...ziele.map((z, i) => Math.hypot(z.x - starts[i].x, z.z - starts[i].z))) / tempo + 0.01;
+    wichtel.forEach((w, i) => { const z = ziele[i]; w.rotation.y = Math.atan2(z.x - starts[i].x, z.z - starts[i].z); });
+    return tween(dauer, (p, dt) => wichtel.forEach((w, i) => {
+      w.position.x = starts[i].x + (ziele[i].x - starts[i].x) * p;
+      w.position.z = starts[i].z + (ziele[i].z - starts[i].z) * p;
+      if (p < 1) laufAnim(w, dt, tempo / 1.6); else stehAnim(w);
+    }));
+  }
+  wichtelHeim(false);
+  function wichtelHeim(laufen = true) {
+    if (!laufen) { wichtel.forEach((w, i) => { w.position.set(WICHTEL_HEIM[i].x, 0, WICHTEL_HEIM[i].z); w.rotation.y = Math.PI; }); return Promise.resolve(); }
+    return wichtelGehen(WICHTEL_HEIM).then(() => wichtel.forEach(w => { w.rotation.y = Math.PI; }));
+  }
+  // Packtisch-Markierung
+  quader(3.2, 0.02, 2.2, 0x2f6b3a, CASE_POS.x, 0.01, CASE_POS.z);
+
+  // ---------- Rundumleuchten ----------
+  const sirenen = [];
+  for (const [x, z, rot] of [[-30, -30.75, 0], [-14, -30.75, 0], [-35.75, -12, Math.PI / 2], [-0.25, -16, -Math.PI / 2]]) {
+    const s = new THREE.Group(); s.position.set(x, 4.3, z); s.rotation.y = rot; G.add(s);
+    const halter = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.5), mat(0x333333)); halter.position.set(0, -0.08, 0.25); s.add(halter);
+    const fuss = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.12, 20), mat(0x222222)); fuss.position.set(0, 0, 0.42); s.add(fuss);
+    const haube = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.34, 20), mat(0x888888, { transparent: true, opacity: 0.8 }));
+    haube.position.set(0, 0.23, 0.42); s.add(haube);
+    const dreh = new THREE.Group(); dreh.position.set(0, 0.23, 0.42); s.add(dreh);
+    const strahlMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+    for (const r of [0, Math.PI]) {
+      const kegel = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4.5, 20, 1, true), strahlMat);
+      kegel.rotation.z = Math.PI / 2; kegel.position.x = 2.25;
+      const arm = new THREE.Group(); arm.rotation.y = r; arm.add(kegel); dreh.add(arm);
+    }
+    dreh.visible = false;
+    const licht = new THREE.PointLight(0x00ff00, 0, 22, 1.5); licht.position.set(0, 0.25, 0.9); s.add(licht);
+    sirenen.push({ haube, dreh, strahlMat, licht });
+  }
+  let sireneAn = 0;
+  function sirene(farbe, sekunden = 7) {
+    const c = farbe === 'gruen' ? 0x22ff44 : 0xff2222;
+    for (const s of sirenen) {
+      s.haube.material.color.set(c); s.haube.material.emissive = new THREE.Color(c).multiplyScalar(0.8);
+      s.strahlMat.color.set(c); s.licht.color.set(c); s.dreh.visible = true;
+    }
+    sireneAn = sekunden;
+  }
+  ctx.jedesBild(dt => {
+    if (sireneAn <= 0) return;
+    sireneAn -= dt;
+    const t = performance.now() / 1000;
+    for (const s of sirenen) {
+      s.dreh.rotation.y += dt * 7;
+      s.licht.intensity = 30 + 25 * Math.sin(t * 14);
+      if (sireneAn <= 0) { s.dreh.visible = false; s.licht.intensity = 0; s.haube.material.color.set(0x888888); s.haube.material.emissive = new THREE.Color(0); }
+    }
+  });
+
+  // ---------- Wandhalterungen ----------
+  function baueMessgeraet() {
+    const m = new THREE.Group();
+    const k = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.14), mat(0xf2b600)); m.add(k);
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.02), mat(0x2a2d31)); front.position.z = 0.075; m.add(front);
+    const lcd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.01), mat(0xb9c9a8, { emissive: 0x2a3322 })); lcd.position.set(0, 0.11, 0.087); m.add(lcd);
+    const dreh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 16), mat(0x111111)); dreh.rotation.x = Math.PI / 2; dreh.position.set(-0.06, -0.06, 0.09); m.add(dreh);
+    const start = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16), mat(0x1e8a3c)); start.rotation.x = Math.PI / 2; start.position.set(0.08, -0.04, 0.09); m.add(start);
+    const dose = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 16), mat(0x111111)); dose.rotation.x = Math.PI / 2; dose.position.set(0.07, -0.13, 0.09); m.add(dose);
+    const spitze = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.25, 8), mat(0xcc1111)); spitze.position.set(0.2, 0, 0); m.add(spitze);
+    return m;
+  }
+  function baueKlemmbrett() {
+    const m = new THREE.Group();
+    const brett = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.02), mat(0x8b5a2b)); m.add(brett);
+    const blatt = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.005), mat(0xffffff)); blatt.position.set(0, -0.02, 0.013); m.add(blatt);
+    for (let i = 0; i < 6; i++) { const z = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.01, 0.002), mat(0x888888)); z.position.set(0, 0.1 - i * 0.045, 0.017); m.add(z); }
+    const klemme = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.03), mat(0xc9ccd0)); klemme.position.set(0, 0.21, 0.015); m.add(klemme);
+    return m;
+  }
+  const HALTER_MG = { x: -12.5, z: -3.2 }, HALTER_KB = { x: -10.5, z: -3.2 };
+  for (const h of [HALTER_MG, HALTER_KB]) {
+    quader(1.0, 1.2, 0.08, 0x4a5058, h.x, 1.6, h.z);
+    quader(0.6, 0.06, 0.15, 0x8a9099, h.x, 1.1, h.z - 0.1);
+  }
+  const wandMG = baueMessgeraet(); wandMG.position.set(HALTER_MG.x, 1.45, HALTER_MG.z - 0.12); wandMG.rotation.y = Math.PI; G.add(wandMG);
+  const wandKB = baueKlemmbrett(); wandKB.position.set(HALTER_KB.x, 1.45, HALTER_KB.z - 0.06); wandKB.rotation.y = Math.PI; G.add(wandKB);
+  const s1 = ctx.schild('Messgerät', '#004993', 1.0, 0.25); s1.position.set(HALTER_MG.x, 2.45, HALTER_MG.z - 0.05); s1.rotation.y = Math.PI;
+  const s2 = ctx.schild('Prüfprotokolle', '#004993', 1.0, 0.25); s2.position.set(HALTER_KB.x, 2.45, HALTER_KB.z - 0.05); s2.rotation.y = Math.PI;
+  const handMG = baueMessgeraet(); handMG.scale.setScalar(0.8); handMG.position.set(0, -0.72, 0.16); handMG.rotation.x = -Math.PI / 2 + 0.3; handMG.visible = false;
+  ctx.haende.rechts.add(handMG);
+  const handKB = baueKlemmbrett(); handKB.scale.setScalar(0.8); handKB.position.set(0, -0.72, 0.14); handKB.rotation.x = -Math.PI / 2 + 0.3; handKB.visible = false;
+  ctx.haende.links.add(handKB);
+  function ausruestung() {
+    wandMG.visible = !hatMessgeraet; handMG.visible = hatMessgeraet;
+    wandKB.visible = !hatKlemmbrett; handKB.visible = hatKlemmbrett;
+    ctx.haende.rechts.userData.halten = hatMessgeraet ? -1.0 : undefined;
+    ctx.haende.links.userData.halten = hatKlemmbrett ? -1.0 : undefined;
+  }
+  ctx.interaktion({ x: HALTER_MG.x, z: HALTER_MG.z - 1.0, reichweite: 1.4,
+    titel: () => hatMessgeraet ? 'Messgerät in die Halterung hängen' : 'Messgerät nehmen',
+    aktion() { hatMessgeraet = !hatMessgeraet; ausruestung(); } });
+  ctx.interaktion({ x: HALTER_KB.x, z: HALTER_KB.z - 1.0, reichweite: 1.4,
+    titel: () => hatKlemmbrett ? 'Klemmbrett in die Halterung hängen' : 'Klemmbrett mit Prüfprotokollen nehmen',
+    aktion() { hatKlemmbrett = !hatKlemmbrett; ausruestung(); if (hatKlemmbrett) melde('Mit Q öffnest du das Prüfprotokoll.'); } });
+
+  // ---------- Wandbilder ----------
+  function wandbild(tex, breite, hoehe, x, y, z, rotY, rahmen = 0xc9a227) {
+    const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = rotY; G.add(grp);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(breite + 0.3, hoehe + 0.3, 0.08), mat(rahmen)); grp.add(r);
+    const innen = new THREE.Mesh(new THREE.BoxGeometry(breite + 0.1, hoehe + 0.1, 0.1), mat(0x7a5a10)); grp.add(innen);
+    const bild = new THREE.Mesh(new THREE.PlaneGeometry(breite, hoehe), new THREE.MeshBasicMaterial({ map: tex })); bild.position.z = 0.06; grp.add(bild);
+    return grp;
+  }
+  // Ablaufdiagramm gegenüber dem Prüfplatz (Südwand)
+  {
+    const b = R2.amprobeBild;
+    const img = new Image(); img.src = b.url;
+    const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace;
+    img.onload = () => { tex.needsUpdate = true; };
+    const h = 4.3, w = h * b.breite / b.hoehe;
+    wandbild(tex, w, h, PRUEFPLATZ.x, 2.6, -3.2, Math.PI, 0x2b2f35);
+    const q = ctx.schild('Quelle: Amprobe Europe GmbH, Ein kurzer Leitfaden durch die VDE 0701/0702, Seite 4', '#2b2f35', 3.6, 0.13);
+    q.position.set(PRUEFPLATZ.x, 0.2, -3.2); q.rotation.y = Math.PI;
+  }
+  // Anleitungsgemälde an der Ostwand
+  function gemaelde(titel, absaetze, zeichne) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 700;
+    const x = c.getContext('2d');
+    const verlauf = x.createLinearGradient(0, 0, 0, 700); verlauf.addColorStop(0, '#fbf6e9'); verlauf.addColorStop(1, '#efe4c8');
+    x.fillStyle = verlauf; x.fillRect(0, 0, 1024, 700);
+    x.fillStyle = '#004993'; x.font = 'bold 58px Segoe UI, Arial'; x.fillText(titel, 40, 80);
+    x.fillStyle = '#f39100'; x.fillRect(40, 98, 160, 8);
+    zeichne(x);
+    x.fillStyle = '#202020'; x.font = '36px Segoe UI, Arial';
+    let y = 160;
+    for (const abs of absaetze) {
+      let zeile = '';
+      for (const wort of abs.split(' ')) {
+        const test = zeile ? zeile + ' ' + wort : wort;
+        if (x.measureText(test).width > 600) { x.fillText(zeile, 380, y); y += 44; zeile = wort; } else zeile = test;
+      }
+      x.fillText(zeile, 380, y); y += 62;
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  const ikon = {
+    ausruesten(x) { x.fillStyle = '#f2b600'; x.fillRect(60, 190, 130, 180); x.fillStyle = '#2a2d31'; x.fillRect(72, 204, 106, 150); x.fillStyle = '#b9c9a8'; x.fillRect(82, 214, 86, 40);
+      x.fillStyle = '#8b5a2b'; x.fillRect(200, 220, 130, 170); x.fillStyle = '#fff'; x.fillRect(212, 240, 106, 138); x.fillStyle = '#999'; for (let i = 0; i < 5; i++) x.fillRect(222, 256 + i * 22, 86, 5); },
+    geraet(x) { x.fillStyle = '#1b1b1b'; x.fillRect(90, 380, 200, 50); x.fillRect(110, 300, 20, 90); x.fillRect(250, 300, 20, 90);
+      x.beginPath(); x.ellipse(190, 300, 70, 55, 0, 0, 7); x.fill(); x.fillStyle = '#9fbfe0'; x.beginPath(); x.ellipse(190, 300, 40, 32, 0, 0, 7); x.fill();
+      x.strokeStyle = '#004993'; x.lineWidth = 8; x.beginPath(); x.arc(190, 330, 140, 3.6, 5.8); x.stroke(); },
+    messen(x) { x.fillStyle = '#f2b600'; x.fillRect(60, 200, 160, 220); x.fillStyle = '#2a2d31'; x.fillRect(74, 216, 132, 190);
+      x.fillStyle = '#b9c9a8'; x.fillRect(86, 228, 108, 54); x.fillStyle = '#1d2a14'; x.font = 'bold 34px Consolas'; x.fillText('0,17', 96, 268);
+      x.strokeStyle = '#cc1111'; x.lineWidth = 8; x.beginPath(); x.moveTo(200, 380); x.quadraticCurveTo(300, 420, 320, 300); x.stroke(); },
+    entscheiden(x) { x.fillStyle = '#3a3f45'; x.fillRect(60, 300, 280, 120);
+      x.fillStyle = '#16a34a'; x.beginPath(); x.ellipse(130, 300, 50, 22, 0, 0, 7); x.fill();
+      x.fillStyle = '#c81e1e'; x.beginPath(); x.ellipse(270, 300, 50, 22, 0, 0, 7); x.fill();
+      x.fillStyle = 'rgba(242,194,0,.8)'; x.fillRect(220, 190, 100, 90); },
+  };
+  const bilder = [
+    ['1. Ausrüsten', ['Neben der Tür hängen das Messgerät und das Klemmbrett mit den Prüfprotokollen. Nimm beides mit E.', 'Mit Q öffnest du hier in der Halle das Protokoll des Geräts auf dem Prüfplatz.'], ikon.ausruesten],
+    ['2. Untersuchen', ['Geh zum Prüfplatz und drücke E. Dreh das Gerät und schau es dir genau an.', 'Mach die Sichtprüfung und finde heraus, welche Schutzklasse das Gerät hat.'], ikon.geraet],
+    ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm gegenüber dem Prüfplatz.', 'Stecke den Prüfling passend ein, leg die Prüfspitze an, wähle die Messung und drücke START. Trag alles ins Protokoll ein.'], ikon.messen],
+    ['4. Entscheiden', ['Speichere das Protokoll als PDF und leg es auf deinem Rechner ab. Dann öffnen sich die Abdeckungen am Pult.', 'Grün: Das Gerät besteht. Rot: Das Gerät fällt durch.'], ikon.entscheiden],
+  ];
+  // von links nach rechts lesbar, wenn man nach Osten schaut (Norden ist links)
+  bilder.forEach(([t, abs, ik], i) => wandbild(gemaelde(t, abs, ik), 4.4, 3.0, -0.2, 2.6, -24.5 + i * 5.5, -Math.PI / 2));
+
+  // ---------- Geräteablauf ----------
+  function setzeGeraetAuf(x, y, z) { aktuell.modell.gruppe.position.set(x, y, z); }
+  async function liefereAn() {
+    const g = geraet();
+    if (!g) { phase = 'fertig'; return; }
+    phase = 'anliefern';
+    zustaende[g.id] = R2.neuerZustand();
+    aktuell = { g, modell: R2.baueModell(g) };
+    aktuell.modell.gruppe.rotation.y = 0;
+    G.add(aktuell.modell.gruppe);
+    setzeGeraetAuf(-37.5, BAND_Y, PRUEFPLATZ.z);
+    baender.haupt = true;
+    const start = -37.5, dauer = (PRUEFPLATZ.x - start) / BAND_TEMPO;
+    await tween(dauer, p => setzeGeraetAuf(start + (PRUEFPLATZ.x - start) * p, BAND_Y, PRUEFPLATZ.z));
+    baender.haupt = false;
+    phase = 'bereit';
+    if (ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id === 'raum2') melde(`Neues Gerät auf dem Prüfplatz: ${g.name}`);
+  }
+
+  ctx.interaktion({ x: PRUEFPLATZ.x, z: PRUEFPLATZ.z + 1.5, reichweite: 2.0,
+    aktiv: () => phase === 'bereit',
+    titel: () => 'Gerät untersuchen: ' + geraet().name,
+    aktion() {
+      const g = geraet();
+      R2.ansicht.oeffne(ctx, g, zustaende[g.id], { hatMessgeraet });
+    } });
+
+  ctx.taste('KeyQ', () => {
+    if (ctx.panelOffen()) return;
+    if (ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id !== 'raum2') return;
+    if (!hatKlemmbrett) { melde('Hol dir zuerst das Klemmbrett von der Wandhalterung neben der Tür.'); return; }
+    if (phase !== 'bereit') { melde(phase === 'fertig' ? 'Alle Geräte sind geprüft.' : 'Gerade steht kein Gerät auf dem Prüfplatz.'); return; }
+    const g = geraet();
+    R2.protokoll.oeffne(ctx, g, { beiDruck() {
+      ctx.fortschritt.schreiben('r2_frei_' + g.id, true);
+      melde('Protokoll gespeichert. Die Abdeckungen am Pult sind offen.', 5);
+    } });
+  });
+
+  ctx.interaktion({ x: PULT.x, z: PULT.z + 1.2, reichweite: 1.6,
+    aktiv: () => phase === 'bereit',
+    titel: () => frei() ? 'Entscheiden: grün oder rot' : 'Pult gesperrt',
+    aktion() {
+      if (!frei()) { melde('Die Abdeckungen öffnen sich erst, wenn du das Protokoll als PDF gespeichert hast.'); return; }
+      const el = document.createElement('div');
+      el.innerHTML = `<h2>${geraet().name}</h2><p>Wie lautet dein Prüfergebnis?</p>
+        <div style="display:flex;gap:16px;margin-top:14px">
+          <button type="button" class="ja" style="flex:1;background:#16a34a;font-size:18px;padding:18px">Grün: Gerät besteht</button>
+          <button type="button" class="nein" style="flex:1;background:#c81e1e;font-size:18px;padding:18px">Rot: Gerät fällt durch</button></div>`;
+      el.querySelector('.ja').onclick = () => { ctx.schliessePanel(); entscheide(true); };
+      el.querySelector('.nein').onclick = () => { ctx.schliessePanel(); entscheide(false); };
+      ctx.zeigePanel(el);
+    } });
+
+  async function druecke(knopf) {
+    await tween(0.15, p => { knopf.position.y = 1.09 - 0.05 * p; });
+    await tween(0.15, p => { knopf.position.y = 1.04 + 0.05 * p; });
+  }
+
+  async function entscheide(besteht) {
+    const g = geraet();
+    phase = 'auswertung';
+    const richtig = besteht === !g.defekt;
+    await druecke(besteht ? knopfG : knopfR);
+    sirene(richtig ? 'gruen' : 'rot', richtig ? 7 : 9);
+    aktuell.modell.setzeBetrieb(false);
+    if (besteht) await wichtelAblauf(g.defekt); else await katapultAblauf();
+    G.remove(aktuell.modell.gruppe); aktuell = null;
+    if (richtig) {
+      index++;
+      ctx.fortschritt.schreiben('r2_index', index);
+    } else {
+      ctx.fortschritt.schreiben('r2_frei_' + g.id, false);
+      if (besteht) {
+        await zeigeBinde('Das Gerät war defekt und ist beim Anheben explodiert.<br><span style="font-size:18px;font-weight:600">Prüfe das Gerät noch einmal. Ein Ersatzgerät mit demselben Fehler kommt gleich.</span>', 7);
+      } else {
+        await zeigeBinde('Das Gerät war in Ordnung. Für die Neuanschaffung werden dir 25.000 € vom Ausbildungsgehalt abgezogen.<br><span style="font-size:18px;font-weight:600">Prüfe das Gerät noch einmal.</span>', 8);
+      }
+    }
+    if (index >= R2.GERAETE.length) {
+      phase = 'fertig';
+      ctx.fortschritt.erledigt('raum2');
+      ctx.zeigePanel('<h2>Prüfhalle geschafft</h2><p>Du hast alle Geräte richtig beurteilt. Die Wichtel sind stolz auf dich.</p>');
+      return;
+    }
+    await warte(1.0);
+    liefereAn();
+  }
+
+  async function katapultAblauf() {
+    const m = aktuell.modell.gruppe;
+    // Band zum Katapult
+    baender.haupt = true;
+    const sx = m.position.x;
+    await tween((BAND_ENDE_X - 0.6 - sx) / BAND_TEMPO, p => { m.position.x = sx + (BAND_ENDE_X - 0.6 - sx) * p; });
+    baender.haupt = false;
+    // in den Löffel heben
+    const loeffelWelt = () => loeffel.getWorldPosition(new THREE.Vector3());
+    const a = m.position.clone();
+    await tween(0.8, p => { const b = loeffelWelt(); m.position.lerpVectors(a, b.setY(b.y + 0.08), glatt(p)); m.position.y += Math.sin(p * Math.PI) * 0.6; });
+    await warte(0.4);
+    // Abschuss
+    let los = false; const v = new THREE.Vector3(); let vorher = loeffelWelt();
+    await tween(0.45, (p, dt) => {
+      arm.rotation.x = ARM_RUHE + (-2.0 - ARM_RUHE) * (p * p);
+      const jetzt = loeffelWelt();
+      if (!los) {
+        m.position.copy(jetzt).setY(jetzt.y + 0.08);
+        if (arm.rotation.x < -1.45) { los = true; v.copy(jetzt).sub(vorher).divideScalar(Math.max(dt, 0.001)); v.set(0, 4, -13); }
+      }
+      vorher = jetzt;
+    });
+    // Flug durchs Fenster
+    const drall = new THREE.Vector3(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3);
+    await tween(2.2, (p, dt) => {
+      v.y -= 9.81 * dt; m.position.addScaledVector(v, dt);
+      m.rotation.x += drall.x * dt; m.rotation.y += drall.y * dt; m.rotation.z += drall.z * dt;
+      if (m.position.y < 0) { m.position.y = 0; v.multiplyScalar(0.4); v.y = Math.abs(v.y); }
+    });
+    tween(1.2, p => { arm.rotation.x = -2.0 + (ARM_RUHE + 2.0) * glatt(p); });
+  }
+
+  async function wichtelAblauf(defekt) {
+    const m = aktuell.modell.gruppe;
+    // Abzweig
+    baender.zweig = true;
+    const sz = m.position.z, ez = ZWEIG_ENDE_Z + 0.5;
+    await tween((sz - ez) / BAND_TEMPO, p => { m.position.z = sz + (ez - sz) * p; });
+    baender.zweig = false;
+    // Wichtel holen das Gerät
+    await wichtelGehen([{ x: PRUEFPLATZ.x - 0.55, z: ZWEIG_ENDE_Z - 0.5 }, { x: PRUEFPLATZ.x + 0.55, z: ZWEIG_ENDE_Z - 0.5 }]);
+    wichtel.forEach(w => { w.rotation.y = Math.PI; w.userData.armL.rotation.x = w.userData.armR.rotation.x = -2.2; });
+    if (defekt) { await explosion(m); return; }
+    const kiste = baueCase(); kiste.position.set(CASE_POS.x, 0, CASE_POS.z);
+    const a = m.position.clone(), b = new THREE.Vector3(CASE_POS.x, 0.12, CASE_POS.z);
+    await tween(1.4, p => { m.position.lerpVectors(a, b, glatt(p)); m.position.y += Math.sin(p * Math.PI) * 0.5; m.scale.setScalar(1 - 0.3 * p); });
+    await tween(0.6, p => { kiste.userData.deckel.rotation.x = -1.8 * (1 - p); });
+    // Wichtel stellen sich hinter das Case und schieben es durch ihre Tür
+    await wichtelGehen([{ x: CASE_POS.x + 0.85, z: CASE_POS.z + 0.3 }, { x: CASE_POS.x + 0.85, z: CASE_POS.z - 0.3 }]);
+    wichtel.forEach(w => { w.rotation.y = -Math.PI / 2; w.userData.armL.rotation.x = w.userData.armR.rotation.x = -1.5; });
+    // erst auf die Höhe der Tür, dann nach Westen hinaus
+    const dz = WICHTELTUER.z - CASE_POS.z;
+    const k0 = kiste.position.clone(), w0 = wichtel.map(w => w.position.clone());
+    await tween(0.8, (p, dt) => { kiste.position.z = k0.z + dz * p; m.position.z = kiste.position.z; wichtel.forEach((w, i) => { w.position.z = w0[i].z + dz * p; laufAnim(w, dt); w.userData.armL.rotation.x = w.userData.armR.rotation.x = -1.5; }); });
+    const strecke = (WICHTELTUER.x - 2.5) - kiste.position.x;
+    const kx = kiste.position.x, mx = m.position.x, wx = wichtel.map(w => w.position.x);
+    await tween(Math.abs(strecke) / 2.2, (p, dt) => {
+      kiste.position.x = kx + strecke * p; m.position.x = mx + strecke * p;
+      wichtel.forEach((w, i) => { w.position.x = wx[i] + strecke * p; laufAnim(w, dt); w.userData.armL.rotation.x = w.userData.armR.rotation.x = -1.5; });
+    });
+    G.remove(kiste);
+    wichtel.forEach(w => G.remove(w));
+    await warte(1.2);
+    neueWichtel(true);
+    wichtelHeim();
+  }
+
+  async function explosion(m) {
+    const pos = m.position.clone();
+    await tween(0.5, p => { m.position.y = pos.y + 0.4 * p; });
+    G.remove(m);
+    // Feuerball und Rauch
+    const teile = [];
+    for (let i = 0; i < 60; i++) {
+      const feuer = i < 40;
+      const k = new THREE.Mesh(new THREE.SphereGeometry(feuer ? 0.18 : 0.3, 8, 6),
+        new THREE.MeshBasicMaterial({ color: feuer ? [0xffd23f, 0xff8c1a, 0xff3b1a][i % 3] : 0x444444, transparent: true, opacity: 1 }));
+      k.position.copy(pos).add(new THREE.Vector3(0, 0.5, 0));
+      k.userData.v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 + (feuer ? 0.2 : 0.6), Math.random() - 0.5).multiplyScalar(feuer ? 7 : 3);
+      G.add(k); teile.push(k);
+    }
+    const blitz = new THREE.PointLight(0xffa040, 200, 25, 1.5); blitz.position.copy(pos).setY(2); G.add(blitz);
+    // Wichtel verkohlen
+    for (const w of wichtel) for (const t of w.userData.teile) { t.material = t.material.clone(); t.material.color.set(0x161616); }
+    await tween(1.6, (p, dt) => {
+      blitz.intensity = 200 * (1 - p);
+      for (const k of teile) { k.position.addScaledVector(k.userData.v, dt); k.userData.v.multiplyScalar(0.94); k.scale.setScalar(1 + p * 3); k.material.opacity = 1 - p; }
+    });
+    teile.forEach(k => G.remove(k)); G.remove(blitz);
+    // kurz verdattert stehen, dann weinen und weglaufen
+    wichtel.forEach(w => { w.rotation.y = 0; stehAnim(w); });
+    await warte(1.4);
+    const traenen = [];
+    const traenenTimer = { an: true };
+    const traenenLoop = () => {
+      if (!traenenTimer.an) return;
+      for (const w of wichtel) for (const dx of [-0.06, 0.06]) {
+        const t = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: 0x4fb3ff }));
+        const off = new THREE.Vector3(dx, 0.8, 0.14).applyAxisAngle(new THREE.Vector3(0, 1, 0), w.rotation.y);
+        t.position.copy(w.position).add(off);
+        t.userData.v = off.clone().setY(0).normalize().multiplyScalar(0.8).setY(1.2);
+        G.add(t); traenen.push(t);
+      }
+      setTimeout(traenenLoop, 120);
+    };
+    traenenLoop();
+    const tropfen = ctx.jedesBild;
+    let traenenUpdate = true;
+    tropfen(dt => {
+      if (!traenenUpdate) return;
+      for (const t of [...traenen]) {
+        t.userData.v.y -= 9.81 * dt; t.position.addScaledVector(t.userData.v, dt);
+        if (t.position.y < 0) { G.remove(t); traenen.splice(traenen.indexOf(t), 1); }
+      }
+    });
+    await warte(1.2);
+    await wichtelGehen([{ x: WICHTELTUER.x + 1, z: WICHTELTUER.z + 0.3 }, { x: WICHTELTUER.x + 1, z: WICHTELTUER.z - 0.3 }], 4.5);
+    await wichtelGehen([{ x: WICHTELTUER.x - 3, z: WICHTELTUER.z + 0.3 }, { x: WICHTELTUER.x - 3, z: WICHTELTUER.z - 0.3 }], 4.5);
+    traenenTimer.an = false;
+    wichtel.forEach(w => G.remove(w));
+    await warte(1.0);
+    traenen.forEach(t => G.remove(t)); traenen.length = 0; traenenUpdate = false;
+    neueWichtel(true);
+    wichtelHeim();
+  }
+
+  // Lamellenvorhang wackelt, wenn etwas durchfährt; HUD aktualisieren
+  ctx.jedesBild(() => {
+    zeigeHud();
+    const naeh = aktuell && aktuell.modell.gruppe.position.x < -34.5 && phase === 'anliefern';
+    G.children.forEach(o => { if (o.userData.lamelle) o.rotation.z = naeh ? Math.sin(performance.now() / 90 + o.position.z * 3) * 0.3 : 0; });
+  });
+
+  // Zugriff für Tests in der Browserkonsole
+  R2.test = { entscheide, phase: () => phase, aktuell: () => aktuell, zustaende,
+    ausruesten() { hatMessgeraet = hatKlemmbrett = true; ausruestung(); },
+    frei(id) { ctx.fortschritt.schreiben('r2_frei_' + id, true); },
+    zeige(i) { const g = R2.GERAETE[i]; R2.ansicht.oeffne(ctx, g, R2.neuerZustand(), { hatMessgeraet: true }); } };
+  ausruestung();
+  if (index < R2.GERAETE.length) liefereAn(); else phase = 'fertig';
 }
+
 window.LF2.raeume.raum2 = { aufbauen };
 })();

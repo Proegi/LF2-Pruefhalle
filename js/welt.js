@@ -1,37 +1,52 @@
 (() => {
 const THREE = window.THREE;
-// Grundriss: Startraum (Süden), Flur (Ost-West), drei Aufgabenräume (Norden).
-// Koordinaten in Metern, y ist oben. Alle Wände achsenparallel.
+// Grundriss: Flur (Ost-West) in der Mitte, Raum 2 und Raum 3 im Norden,
+// Raum 1 und Startraum im Süden. Koordinaten in Metern, y ist oben, Norden = -z.
+// Alle Wände achsenparallel.
 
-const WANDHOEHE = 4;
+const WANDHOEHE = 5;
 const TUERBREITE = 3;
 const TUERHOEHE = 3;
 const DICKE = 0.3;
 
 // Räume mit Bereich und Tür (Türmitte auf der Flurseite)
 const RAEUME = [
-  { id: 'start', name: 'Startraum', farbe: 0x8fd18f, x1: -6,  x2: 6,  z1: 2,   z2: 12, tuer: { x: 0,   z: 2 } },
-  { id: 'raum1', name: 'Raum 1',    farbe: 0x7fb2e5, x1: -18, x2: -6, z1: -14, z2: -2, tuer: { x: -12, z: -2 } },
-  { id: 'raum2', name: 'Raum 2',    farbe: 0xf3b562, x1: -6,  x2: 6,  z1: -14, z2: -2, tuer: { x: 0,   z: -2 } },
-  { id: 'raum3', name: 'Raum 3',    farbe: 0xc39be0, x1: 6,   x2: 18, z1: -14, z2: -2, tuer: { x: 12,  z: -2 } },
+  { id: 'start', name: 'Startraum',  farbe: 0x8fd18f, x1: -10, x2: 10,  z1: 3,   z2: 21, tuer: { x: 0,   z: 3 } },
+  { id: 'raum1', name: 'Raum 1',     farbe: 0x7fb2e5, x1: -36, x2: -10, z1: 3,   z2: 27, tuer: { x: -23, z: 3 } },
+  { id: 'raum2', name: 'Prüfhalle',  farbe: 0xb9b9b4, schildfarbe: 0x004993, x1: -36, x2: 0,   z1: -31, z2: -3, tuer: { x: -6,  z: -3 } },
+  { id: 'raum3', name: 'Raum 3',     farbe: 0xc39be0, x1: 0,   x2: 36,  z1: -31, z2: -3, tuer: { x: 6,   z: -3 } },
 ];
-const FLUR = { id: 'flur', name: 'Flur', farbe: 0xd0d0d0, x1: -18, x2: 18, z1: -2, z2: 2 };
+const FLUR = { id: 'flur', name: 'Flur', farbe: 0xd0d0d0, x1: -36, x2: 36, z1: -3, z2: 3 };
 
-// Wandsegment von (x1,z1) nach (x2,z2) mit Türöffnungen (Liste von Mittelpunkten entlang der Wand)
+// Zusätzliche Öffnungen (Fenster, Klappen) je Wand: Schlüssel 'x1,z1,x2,z2'
+// m = Mitte entlang der Wand, b = Breite, u = Unterkante, o = Oberkante, sperre = für Spieler nicht passierbar
+const OEFFNUNGEN = {
+  '-36,-31,0,-31':  [{ m: -7, b: 4, u: 1.8, o: 4.3 }],                       // Fenster Prüfhalle (Katapult)
+  '-36,-31,-36,-3': [{ m: -20, b: 2.4, u: 0.6, o: 2.6 },                      // Anlieferklappe Förderband
+                     { m: -27, b: 1.6, u: 0, o: 1.4, sperre: true }],         // Wichteltür
+};
+
 function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
   const horizontal = z1 === z2;
   const a = horizontal ? Math.min(x1, x2) : Math.min(z1, z2);
   const b = horizontal ? Math.max(x1, x2) : Math.max(z1, z2);
-  const stuecke = [];
+  const luecken = [
+    ...tueren.map(t => ({ m: t, b: TUERBREITE, u: 0, o: TUERHOEHE })),
+    ...(OEFFNUNGEN[[x1, z1, x2, z2].join(',')] || []),
+  ].sort((p, q) => p.m - q.m);
+  const stuecke = []; // [von, bis, unten, oben, kollision]
   let start = a;
-  for (const t of [...tueren].sort((p, q) => p - q)) {
-    stuecke.push([start, t - TUERBREITE / 2, 0, WANDHOEHE, true]);
-    stuecke.push([t - TUERBREITE / 2, t + TUERBREITE / 2, TUERHOEHE, WANDHOEHE, false]); // Sturz
-    start = t + TUERBREITE / 2;
+  for (const l of luecken) {
+    const s = l.m - l.b / 2, e = l.m + l.b / 2;
+    stuecke.push([start, s, 0, WANDHOEHE, true]);
+    if (l.u > 0) stuecke.push([s, e, 0, l.u, true]);
+    stuecke.push([s, e, l.o, WANDHOEHE, false]);
+    if (l.sperre) stuecke.push([s, e, 0, l.o, true, true]); // unsichtbare Sperre
+    start = e;
   }
   stuecke.push([start, b, 0, WANDHOEHE, true]);
   const mat = new THREE.MeshLambertMaterial({ color: farbe });
-  for (const [s, e, y0, y1, kollision] of stuecke) {
+  for (const [s, e, y0, y1, kollision, unsichtbar] of stuecke) {
     const laenge = e - s;
     if (laenge <= 0.01) continue;
     const h = y1 - y0;
@@ -42,12 +57,13 @@ function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
     const mitte = (s + e) / 2;
     if (horizontal) m.position.set(mitte, y0 + h / 2, z1);
     else m.position.set(x1, y0 + h / 2, mitte);
-    welt.szene.add(m);
-    welt.kameraHindernisse.push(m);
     if (kollision) {
       const bb = new THREE.Box3().setFromObject(m);
-      welt.kollider.push({ x1: bb.min.x, x2: bb.max.x, z1: bb.min.z, z2: bb.max.z, y2: bb.max.y });
+      welt.kollider.push({ x1: bb.min.x, x2: bb.max.x, z1: bb.min.z, z2: bb.max.z, y2: unsichtbar ? 99 : bb.max.y });
     }
+    if (unsichtbar) continue;
+    welt.szene.add(m);
+    welt.kameraHindernisse.push(m);
   }
 }
 
@@ -75,32 +91,40 @@ function schild(text, farbe = '#004993', breite = 2.8, hoehe = 0.7) {
 function baueWelt(szene) {
   const welt = { szene, kollider: [], kameraHindernisse: [] };
 
+  // Außengelände, damit man durch Fenster und Klappen nicht ins Leere schaut
+  const gras = new THREE.Mesh(new THREE.BoxGeometry(400, 0.2, 400), new THREE.MeshLambertMaterial({ color: 0x7cae5a }));
+  gras.position.y = -0.12;
+  szene.add(gras);
+
   for (const r of [...RAEUME, FLUR]) boden(welt, r);
 
   const W = 0xf2f2f2;
   // Flur
-  wand(welt, -18, -2, 18, -2, [-12, 0, 12], W);  // Nordwand Flur = Südwand der Aufgabenräume
-  wand(welt, -18, 2, -6, 2, [], W);
-  wand(welt, -6, 2, 6, 2, [0], W);               // Tür zum Startraum
-  wand(welt, 6, 2, 18, 2, [], W);
-  wand(welt, -18, -2, -18, 2, [], W);
-  wand(welt, 18, -2, 18, 2, [], W);
-  // Aufgabenräume
-  wand(welt, -18, -14, 18, -14, [], W);
-  wand(welt, -18, -14, -18, -2, [], W);
-  wand(welt, -6, -14, -6, -2, [], W);
-  wand(welt, 6, -14, 6, -2, [], W);
-  wand(welt, 18, -14, 18, -2, [], W);
+  wand(welt, -36, -3, 0, -3, [-6], W);           // Prüfhalle
+  wand(welt, 0, -3, 36, -3, [6], W);             // Raum 3
+  wand(welt, -36, 3, -10, 3, [-23], W);          // Raum 1
+  wand(welt, -10, 3, 10, 3, [0], W);             // Startraum
+  wand(welt, 10, 3, 36, 3, [], W);
+  wand(welt, -36, -3, -36, 3, [], W);
+  wand(welt, 36, -3, 36, 3, [], W);
+  // Prüfhalle und Raum 3
+  wand(welt, -36, -31, 0, -31, [], W);
+  wand(welt, 0, -31, 36, -31, [], W);
+  wand(welt, -36, -31, -36, -3, [], W);
+  wand(welt, 0, -31, 0, -3, [], W);
+  wand(welt, 36, -31, 36, -3, [], W);
+  // Raum 1
+  wand(welt, -36, 3, -36, 27, [], W);
+  wand(welt, -36, 27, -10, 27, [], W);
+  wand(welt, -10, 3, -10, 27, [], W);
   // Startraum
-  wand(welt, -6, 2, -6, 12, [], W);
-  wand(welt, 6, 2, 6, 12, [], W);
-  wand(welt, -6, 12, 6, 12, [], W);
+  wand(welt, 10, 3, 10, 21, [], W);
+  wand(welt, -10, 21, 10, 21, [], W);
 
   // Türschilder auf der Flurseite
   for (const r of RAEUME) {
-    const s = schild(r.name, '#' + r.farbe.toString(16).padStart(6, '0'));
-    // Schild zeigt in den Flur
-    if (r.id === 'start') { s.position.set(r.tuer.x, TUERHOEHE + 0.5, r.tuer.z - 0.17); s.rotation.y = Math.PI; }
+    const s = schild(r.name, '#' + (r.schildfarbe ?? r.farbe).toString(16).padStart(6, '0'));
+    if (r.tuer.z > 0) { s.position.set(r.tuer.x, TUERHOEHE + 0.5, r.tuer.z - 0.17); s.rotation.y = Math.PI; }
     else s.position.set(r.tuer.x, TUERHOEHE + 0.5, r.tuer.z + 0.17);
     szene.add(s);
   }
@@ -111,7 +135,8 @@ function ortVon(x, z) {
   for (const r of [...RAEUME, FLUR]) {
     if (x >= r.x1 && x <= r.x2 && z >= r.z1 && z <= r.z2) return r;
   }
-  return FLUR;
+  return { id: 'draussen', name: 'Draußen' };
 }
+
 window.LF2.welt = { WANDHOEHE, TUERBREITE, TUERHOEHE, RAEUME, FLUR, schild, baueWelt, ortVon };
 })();

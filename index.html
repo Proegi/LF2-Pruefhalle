@@ -18,6 +18,7 @@
   #steuerung{position:fixed;right:12px;bottom:12px;background:rgba(255,255,255,.85);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--ink-2)}
   #panel{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10}
   #panel .karte{background:#fff;max-width:760px;width:calc(100% - 40px);max-height:85vh;overflow:auto;border-radius:10px;border-top:6px solid var(--blau);padding:20px 24px;box-shadow:0 6px 30px rgba(0,0,0,.35)}
+  #panel.breit .karte{max-width:1250px}
   #panel h2{margin:0 0 10px;color:var(--blau)}
   #panel button{background:var(--blau);color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:15px;cursor:pointer}
   #panel button.zu{background:var(--ink-2);float:right}
@@ -28,7 +29,7 @@
 <div id="laden">Lädt ...</div>
 <div id="hud">Ort: <span id="ort">Startraum</span><br>Erledigt: <b id="stand">0 / 3</b></div>
 <div id="hinweis"></div>
-<div id="steuerung">WASD laufen · Leertaste springen · Maus ziehen oder Pfeiltasten: Kamera · Mausrad: Zoom · E: benutzen · Esc: schließen</div>
+<div id="steuerung">WASD laufen · Leertaste springen · Maus ziehen oder Pfeiltasten: Kamera · Mausrad: Zoom · E: benutzen · Q: Protokoll (Prüfhalle) · Esc: schließen</div>
 <div id="panel"><div class="karte"><button class="zu" id="panelZu">Schließen</button><div id="panelInhalt"></div></div></div>
 
 <script type="importmap">
@@ -39,7 +40,9 @@
 import * as THREE from 'three';
 window.THREE = THREE;
 window.LF2 = { raeume: {} };
-const DATEIEN = ['js/welt.js', 'js/raeume/startraum.js', 'js/raeume/raum1.js', 'js/raeume/raum2.js', 'js/raeume/raum3.js', 'js/main.js'];
+const DATEIEN = ['js/welt.js',
+  'js/raum2/geraete.js', 'js/raum2/messung.js', 'js/raum2/protokoll.js', 'js/raum2/ansicht.js', 'js/raum2/bild_amprobe.js',
+  'js/raeume/startraum.js', 'js/raeume/raum1.js', 'js/raeume/raum2.js', 'js/raeume/raum3.js', 'js/main.js'];
 for (const src of DATEIEN) {
   await new Promise((ok, fehler) => {
     const s = document.createElement('script');
