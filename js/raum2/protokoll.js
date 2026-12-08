@@ -185,6 +185,16 @@ function oeffne(ctx, g, { beiDruck, beiDebug }) {
   ctx.zeigeEbene(el);
 }
 
+// Beliebiges HTML als PDF speichern (Druckdialog), Dateiname mit Datum
+function druckeSeite(inhalt, name) {
+  cssEinbauen();
+  document.getElementById('druck').innerHTML = inhalt;
+  const titel = document.title;
+  document.title = `${name}_${dateistempel()}`;
+  window.print();
+  document.title = titel;
+}
+
 // ---------- Musterlösung: ausfüllen und prüfen ----------
 const MEHR_IST_GUT = { riso: true };            // Isolationswiderstand: Messwert muss größer sein
 const komma = (v) => String(v).replace('.', ',');
@@ -243,5 +253,5 @@ function pruefe(g, d) {
 }
 
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe, luecken } });
+Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe, luecken, druckeSeite } });
 })();

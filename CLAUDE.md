@@ -45,6 +45,7 @@ js/raum2/messung.js     Prüfhalle: Messlogik und Bedienfeld des Prüfgeräts
 js/raum2/protokoll.js   Prüfhalle: Prüfprotokoll mit Druckansicht
 js/raum2/ansicht.js     Prüfhalle: Geräteansicht (drehen, Prüfspitze, Stecker per Drag and Drop, "Wie messe ich?")
 js/raum2/verkabelung.js Prüfhalle: Prüfgerät, Netzsteckdose, Prüfspitze und Kabel (Ansicht und Prüfplatz)
+js/raum2/zertifikat.js  Prüfhalle: Zertifikat mit Verlauf (Fehlentscheidungen, zurückgegebene Protokolle, rein informativ)
 js/raum2/diagramm.js    Prüfhalle: Ablaufdiagramm DIN VDE 0701/0702 (nach Amprobe, selbst gezeichnet) für Metaplanwände und "Wie messe ich?"
 js/raeume/raum3.js      Lehrkraft
 ```
@@ -88,7 +89,7 @@ Jede Raumdatei registriert sich mit `window.LF2.raeume.<raumId> = { aufbauen };`
 - `ctx.figur` (`kopf`, `gesicht`), `ctx.steuerung(an)`: Figur für Zwischensequenzen, Steuerung sperren und freigeben
 - Steuerung: Shift = rennen
 
-Prüfhalle: Tab öffnet und schließt das Protokoll (in der Geräteansicht auch per Knopf, fürs Tablet). Den Netzstecker steckt man nur per Ziehen ein (Maus oder Finger). Am Terminal an der Anlieferklappe lassen sich schon geprüfte Geräte noch einmal prüfen (zählt nicht doppelt). Durchgefallene Geräte fliegen durch das Fenster (Rollladen geht nur beim Wurf auf) in den Brennofen. Die LED-Bande an der Nordwand zeigt den Stand. Der Knopf "Debug: richtig ausfüllen" oben rechts im Protokoll füllt es komplett und richtig aus und gibt das Pult frei. Beim Speichern mit offenen Feldern kommt ein Hinweis mit gelber Markierung (kein Zwang; steht irgendwo n.i.O., werden die übrigen Prüfschritte nicht verlangt). Bei fehlerfreien Geräten zählt Grün nur, wenn das Protokoll vollständig und richtig ist (Musterlösung je Gerät in `loesung` in `js/raum2/geraete.js`, Prüfung in `js/raum2/protokoll.js`). Neue Geräte brauchen deshalb immer einen `loesung`-Eintrag.
+Prüfhalle: Tab öffnet und schließt das Protokoll (in der Geräteansicht auch per Knopf, fürs Tablet). Den Netzstecker steckt man nur per Ziehen ein (Maus oder Finger). Am Terminal an der Anlieferklappe lassen sich schon geprüfte Geräte noch einmal prüfen (zählt nicht doppelt). Durchgefallene Geräte fliegen durch das Fenster (Rollladen geht nur beim Wurf auf) in den Brennofen. Die LED-Bande an der Nordwand zeigt den Stand. Sind alle Geräte geprüft, druckt der Drucker neben der Tür ein Zertifikat (als PDF speicherbar) mit dem Verlauf als Rückmeldung für die Lehrkraft; gezählt wird in `r2_statistik`. Der Knopf "Debug: richtig ausfüllen" oben rechts im Protokoll füllt es komplett und richtig aus und gibt das Pult frei. Beim Speichern mit offenen Feldern kommt ein Hinweis mit gelber Markierung (kein Zwang; steht irgendwo n.i.O., werden die übrigen Prüfschritte nicht verlangt). Bei fehlerfreien Geräten zählt Grün nur, wenn das Protokoll vollständig und richtig ist (Musterlösung je Gerät in `loesung` in `js/raum2/geraete.js`, Prüfung in `js/raum2/protokoll.js`). Neue Geräte brauchen deshalb immer einen `loesung`-Eintrag.
 
 Für Tests in der Browserkonsole: `LF2.spiel.spieler` (Position setzen), `LF2.spiel.kamera(yaw, pitch, abstand)`, `LF2.spiel.benutze()`.
 

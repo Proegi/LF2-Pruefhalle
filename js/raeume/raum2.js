@@ -33,6 +33,12 @@ function aufbauen(ctx) {
   let hatMessgeraet = false, hatKlemmbrett = false;
   let wiederholung = null;                 // Index eines schon geprüften Geräts, das noch einmal geprüft wird
   const geraet = () => R2.GERAETE[wiederholung ?? index];
+  // Verlauf für das Zertifikat (rein informativ)
+  const statistik = ctx.fortschritt.lesen('r2_statistik', { geraete: {}, gruende: {}, debug: 0 });
+  function zaehle(id, feld) {
+    const s = statistik.geraete[id] ||= { gruen: 0, rot: 0, protokoll: 0, wiederholung: 0 };
+    s[feld]++; ctx.fortschritt.schreiben('r2_statistik', statistik);
+  }
   const frei = () => !!geraet() && ctx.fortschritt.lesen('r2_frei_' + geraet().id, false);
 
   // ---------- kleine Animationshilfe ----------
@@ -259,6 +265,37 @@ function aufbauen(ctx) {
     return { zeichne };
   })();
 
+  // ---------- Drucker für das Zertifikat (neben der Tür, Ostseite) ----------
+  const DRUCKER = { x: -2.2, z: -3.6 };
+  ctx.box(1.2, 0.85, 0.7, 0x8a9099, DRUCKER.x, 0, DRUCKER.z);
+  quader(0.9, 0.38, 0.55, 0xe8e8e8, DRUCKER.x, 1.04, DRUCKER.z);
+  quader(0.7, 0.04, 0.3, 0x333333, DRUCKER.x, 1.25, DRUCKER.z - 0.05);
+  quader(0.6, 0.03, 0.2, 0x555555, DRUCKER.x, 0.95, DRUCKER.z - 0.33);
+  const druckLed = quader(0.04, 0.04, 0.02, 0x1a5a1a, DRUCKER.x + 0.35, 1.15, DRUCKER.z - 0.28);
+  const blatt = quader(0.42, 0.01, 0.55, 0xffffff, DRUCKER.x, 0.97, DRUCKER.z - 0.1); blatt.visible = false;
+  const sDruck = ctx.schild('Zertifikat', '#004993', 1.2, 0.3); sDruck.position.set(DRUCKER.x, 2.0, -3.17); sDruck.rotation.y = Math.PI;
+  ctx.jedesBild(() => { druckLed.material.emissive = new THREE.Color(index >= R2.GERAETE.length && Math.sin(performance.now() / 250) > 0 ? 0x30ff60 : 0); });
+  let druckt = false;
+  ctx.interaktion({ x: DRUCKER.x, z: DRUCKER.z - 1.1, reichweite: 1.5,
+    titel: () => index >= R2.GERAETE.length ? 'Zertifikat drucken' : 'Drucker für das Zertifikat',
+    async aktion() {
+      if (index < R2.GERAETE.length) { melde('Der Drucker druckt dein Zertifikat, sobald du alle Geräte geprüft hast.'); return; }
+      if (druckt) return;
+      druckt = true;
+      blatt.visible = true;
+      await tween(1.4, p => { blatt.position.z = DRUCKER.z - 0.1 - 0.45 * p; blatt.position.y = 0.97 - 0.02 * p; });
+      zeigeZertifikat();
+      blatt.visible = false; blatt.position.set(DRUCKER.x, 0.97, DRUCKER.z - 0.1);
+      druckt = false;
+    } });
+  function zeigeZertifikat() {
+    const inhalt = R2.zertifikat.html(R2.GERAETE, statistik);
+    const el = document.createElement('div');
+    el.innerHTML = inhalt + '<p style="text-align:right;margin-top:12px"><button type="button">Als PDF speichern</button></p>';
+    el.querySelector('button').onclick = () => R2.protokoll.druckeSeite(inhalt, 'Zertifikat_Pruefhalle');
+    ctx.zeigePanel(el, null, { breit: true });
+  }
+
   // ---------- Terminal für Wiederholungsprüfungen an der Anlieferung ----------
   const TERMINAL = { x: -33.6, z: -17.4 };
   ctx.box(0.9, 1.05, 0.6, 0x3a3f45, TERMINAL.x, 0, TERMINAL.z);
@@ -289,6 +326,7 @@ function aufbauen(ctx) {
       G.remove(m); aktuell = null;
     }
     wiederholung = i;
+    zaehle(R2.GERAETE[i].id, 'wiederholung');
     const g = geraet();
     ctx.fortschritt.schreiben('r2_frei_' + g.id, false);
     ctx.fortschritt.schreiben('r2_prot_' + g.id, {});
@@ -577,6 +615,7 @@ function aufbauen(ctx) {
       },
       // Debug-Knopf im Protokoll: alles richtig ausgefüllt, Pult frei
       beiDebug() {
+        statistik.debug = (statistik.debug || 0) + 1; ctx.fortschritt.schreiben('r2_statistik', statistik);
         ctx.fortschritt.schreiben('r2_frei_' + g.id, true);
         hatMessgeraet = true; ausruestung();
         melde(`Debug: Protokoll richtig ausgefüllt, Pult frei. Richtig ist ${g.defekt ? 'Rot' : 'Grün'}.`, 5);
@@ -644,6 +683,9 @@ function aufbauen(ctx) {
       const fehler = R2.protokoll.pruefe(g, ctx.fortschritt.lesen('r2_prot_' + g.id, {}));
       if (fehler.length) {
         console.info('Prüfprotokoll fehlerhaft:', fehler);
+        zaehle(g.id, 'protokoll');
+        for (const k of new Set(fehler.map(f => f.split(':')[0]))) statistik.gruende[k] = (statistik.gruende[k] || 0) + 1;
+        ctx.fortschritt.schreiben('r2_statistik', statistik);
         ctx.fortschritt.schreiben('r2_frei_' + g.id, false);
         await protokollSchelte();
         phase = 'bereit';
@@ -662,6 +704,7 @@ function aufbauen(ctx) {
       else { index++; ctx.fortschritt.schreiben('r2_index', index); }
     } else {
       ctx.fortschritt.schreiben('r2_frei_' + g.id, false);
+      zaehle(g.id, besteht ? 'gruen' : 'rot');
       if (besteht) {
         await zeigeBinde('Das Gerät war defekt und ist beim Anheben explodiert.<br><span style="font-size:18px;font-weight:600">Prüfe das Gerät noch einmal. Ein Ersatzgerät mit demselben Fehler kommt gleich.</span>', 7);
       } else {
@@ -672,7 +715,7 @@ function aufbauen(ctx) {
       phase = 'fertig';
       if (warWiederholung) { melde('Wiederholungsprüfung abgeschlossen.'); return; }
       ctx.fortschritt.erledigt('raum2');
-      ctx.zeigePanel('<h2>Prüfhalle geschafft</h2><p>Du hast alle Geräte richtig beurteilt. Die Wichtel sind stolz auf dich.</p>');
+      ctx.zeigePanel('<h2>Prüfhalle geschafft</h2><p>Du hast alle Geräte richtig beurteilt. Die Wichtel sind stolz auf dich.</p><p>Dein Zertifikat holst du am Drucker neben der Tür ab.</p>');
       return;
     }
     await warte(1.0);
