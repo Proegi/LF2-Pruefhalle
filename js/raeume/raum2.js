@@ -5,9 +5,10 @@ const THREE = window.THREE;
 // füllen das Protokoll aus, speichern es als PDF und entscheiden am Pult:
 // grün = besteht (Wichtel packen ins Case), rot = durchgefallen (Katapult durchs Fenster).
 //
-// Grundriss Prüfhalle: x -36..0, z -26..-3 (Norden = -z). Tür zum Flur bei x = -6.
+// Grundriss Prüfhalle: x -30..0, z -26..-3 (Norden = -z). Tür zum Flur bei x = -6.
 // Hinter dem Prüfplatz teilt eine Weiche das Band: geradeaus zum Katapult, links ab zu den Wichteln.
 
+const WEST = -30;                          // Westwand mit Anlieferklappe
 const BAND_Y = 0.9;                       // Oberkante Förderband
 const BAND_TEMPO = 3.5;                   // m/s
 const PRUEFPLATZ = { x: -22, z: -20 };
@@ -97,11 +98,11 @@ function aufbauen(ctx) {
   const bandHaupt = bandTextur(), bandZweig = bandTextur();
   const baender = { haupt: false, zweig: false, rueck: false };
   // Hauptband entlang x
-  const hauptLaenge = BAND_ENDE_X - (-36);
-  ctx.box(hauptLaenge, BAND_Y - 0.1, 1.5, 0x5b6067, (-36 + BAND_ENDE_X) / 2, 0, PRUEFPLATZ.z);
+  const hauptLaenge = BAND_ENDE_X - WEST;
+  ctx.box(hauptLaenge, BAND_Y - 0.1, 1.5, 0x5b6067, (WEST + BAND_ENDE_X) / 2, 0, PRUEFPLATZ.z);
   bandHaupt.repeat.set(hauptLaenge / 0.6, 1);
   const hb = new THREE.Mesh(new THREE.BoxGeometry(hauptLaenge, 0.1, 1.3), new THREE.MeshLambertMaterial({ map: bandHaupt }));
-  hb.position.set((-36 + BAND_ENDE_X) / 2, BAND_Y - 0.05, PRUEFPLATZ.z); G.add(hb);
+  hb.position.set((WEST + BAND_ENDE_X) / 2, BAND_Y - 0.05, PRUEFPLATZ.z); G.add(hb);
   // Abzweig entlang z
   const zweigLaenge = PRUEFPLATZ.z - 0.75 - ZWEIG_ENDE_Z;
   ctx.box(1.5, BAND_Y - 0.1, zweigLaenge, 0x5b6067, WEICHE_X, 0, ZWEIG_ENDE_Z + zweigLaenge / 2);
@@ -116,8 +117,8 @@ function aufbauen(ctx) {
   const stelleWeiche = (gruen) => { const von = weiche.rotation.y, nach = gruen ? WEICHE_GRUEN : 0; return tween(0.5, p => { weiche.rotation.y = von + (nach - von) * glatt(p); }); };
 
   // Seitenleisten und Rollenköpfe
-  quader(hauptLaenge, 0.12, 0.06, 0x8a9099, (-36 + BAND_ENDE_X) / 2, BAND_Y + 0.02, PRUEFPLATZ.z + 0.78);
-  for (const [a, b] of [[-36, WEICHE_X - 0.75], [WEICHE_X + 0.75, BAND_ENDE_X]]) quader(b - a, 0.12, 0.06, 0x8a9099, (a + b) / 2, BAND_Y + 0.02, PRUEFPLATZ.z - 0.78);
+  quader(hauptLaenge, 0.12, 0.06, 0x8a9099, (WEST + BAND_ENDE_X) / 2, BAND_Y + 0.02, PRUEFPLATZ.z + 0.78);
+  for (const [a, b] of [[WEST, WEICHE_X - 0.75], [WEICHE_X + 0.75, BAND_ENDE_X]]) quader(b - a, 0.12, 0.06, 0x8a9099, (a + b) / 2, BAND_Y + 0.02, PRUEFPLATZ.z - 0.78);
   ctx.jedesBild(dt => {
     if (baender.haupt) bandHaupt.offset.x -= dt * BAND_TEMPO / 0.6;
     if (baender.rueck) bandHaupt.offset.x += dt * BAND_TEMPO / 0.6;
@@ -148,7 +149,7 @@ function aufbauen(ctx) {
   sPruef.position.z = PRUEFPLATZ.z - 0.8; sPruef.position.x = PRUEFPLATZ.x + 0.2;
   // Anlieferklappe: Lamellenvorhang
   for (let i = 0; i < 6; i++) {
-    const l = quader(0.02, 1.9, 0.36, 0x6f8fa8, -35.85, 1.65, -21.0 + i * 0.4, { transparent: true, opacity: 0.55 });
+    const l = quader(0.02, 1.9, 0.36, 0x6f8fa8, WEST + 0.15, 1.65, -21.0 + i * 0.4, { transparent: true, opacity: 0.55 });
     l.userData.lamelle = true;
   }
 
@@ -203,8 +204,8 @@ function aufbauen(ctx) {
   quader(4.4, 0.35, 0.3, 0x6d737a, K.x, 4.5, -25.75);
   const rollladen = (auf, dauer = 0.7) => { const von = laden.scale.y, nach = auf ? 0.03 : 1; return tween(dauer, p => { laden.scale.y = von + (nach - von) * glatt(p); }); };
 
-  // ---------- Brennofen hinter dem Fenster ----------
-  const OFEN = { x: K.x, z: -31, front: -29.3 };
+  // ---------- Brennofen: direkt außen an die Wand gebaut, Öffnung hinter dem Fenster ----------
+  const OFEN = { x: K.x, front: -26.2 };
   {
     const ziegel = (() => {
       const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
@@ -212,24 +213,19 @@ function aufbauen(ctx) {
       for (let r = 0; r < 8; r++) for (let s = -1; s < 4; s++) { x.fillStyle = ['#9c4a2f', '#a8543a', '#8f412a'][(r + s + 3) % 3]; x.fillRect(s * 40 + (r % 2) * 20 + 2, r * 16 + 2, 36, 12); }
       const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3, 3); tx.colorSpace = THREE.SRGBColorSpace; return tx;
     })();
-    const koerper = new THREE.Mesh(new THREE.BoxGeometry(5, 5.5, 3.4), new THREE.MeshLambertMaterial({ map: ziegel }));
-    koerper.position.set(OFEN.x, 2.75, OFEN.z); G.add(koerper);
-    quader(2.8, 0.2, 0.3, 0x333333, OFEN.x, 4.5, OFEN.front);
-    quader(2.8, 0.2, 0.3, 0x333333, OFEN.x, 2.1, OFEN.front);
-    for (const dx of [-1.3, 1.3]) quader(0.2, 2.6, 0.3, 0x333333, OFEN.x + dx, 3.3, OFEN.front);
-    const glut = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.2), new THREE.MeshBasicMaterial({ color: 0xff6a10 })); glut.position.set(OFEN.x, 3.3, OFEN.front + 0.01); G.add(glut);
-    const kern = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.1), new THREE.MeshBasicMaterial({ color: 0xffd040 })); kern.position.set(OFEN.x, 3.0, OFEN.front + 0.02); G.add(kern);
-    const schlot = mesh(new THREE.CylinderGeometry(0.45, 0.55, 4, 16), 0x7a3a25, OFEN.x + 1.4, 7.5, OFEN.z - 0.6);
-    const sOfen = ctx.schild('Brennofen', '#333333', 2.0, 0.45); sOfen.position.set(OFEN.x, 5.0, OFEN.front + 0.02);
-    const ofenLicht = new THREE.PointLight(0xff7a20, 25, 12, 1.5); ofenLicht.position.set(OFEN.x, 3.2, OFEN.front + 1.2); G.add(ofenLicht);
+    const koerper = new THREE.Mesh(new THREE.BoxGeometry(5.4, 4.9, 2.6), new THREE.MeshLambertMaterial({ map: ziegel }));
+    koerper.position.set(OFEN.x, 2.45, OFEN.front - 1.3); G.add(koerper);
+    var glut = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.7), new THREE.MeshBasicMaterial({ color: 0xff6a10 })); glut.position.set(OFEN.x, 3.05, OFEN.front + 0.01); G.add(glut);
+    const kern = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshBasicMaterial({ color: 0xffd040 })); kern.position.set(OFEN.x, 2.8, OFEN.front + 0.02); G.add(kern);
+    const sOfen = ctx.schild('Brennofen', '#333333', 1.4, 0.28); sOfen.position.set(OFEN.x, 4.5, -25.59);
     var ofenFlamme = 0;
     ctx.jedesBild(dt => {
       const f = Math.sin(performance.now() / 90) * 0.15 + Math.sin(performance.now() / 37) * 0.1;
       ofenFlamme = Math.max(0, ofenFlamme - dt);
-      ofenLicht.intensity = 25 + f * 30 + ofenFlamme * 400;
-      kern.scale.set(1 + f * 0.2 + ofenFlamme, 1 + f * 0.3 + ofenFlamme, 1);
+      kern.scale.set(1 + f * 0.2 + ofenFlamme * 0.8, 1 + f * 0.3 + ofenFlamme, 1);
+      glut.material.color.setHex(ofenFlamme > 0.2 ? 0xffb030 : 0xff6a10);
     });
-    var ofenFauchen = () => { ofenFlamme = 0.8; };
+    var ofenFauchen = () => { ofenFlamme = 0.9; };
   }
 
   // ---------- LED-Bande an der Nordwand: geprüfte Geräte ----------
@@ -298,7 +294,7 @@ function aufbauen(ctx) {
 
   // ---------- Debug: Prüfhalle zurücksetzen (hinten links in der Ecke, unter der Rundumleuchte) ----------
   {
-    const RX = -35.8, RZ = -24.6;
+    const RX = WEST + 0.2, RZ = -24.6;
     quader(0.12, 0.5, 0.5, 0x333333, RX, 1.3, RZ);
     const k = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 24), 0xc81e1e, RX + 0.11, 1.3, RZ); k.rotation.z = -Math.PI / 2;
     const sR = ctx.schild('Debug: Zurücksetzen', '#b32c22', 1.3, 0.22); sR.position.set(RX + 0.07, 1.75, RZ); sR.rotation.y = Math.PI / 2;
@@ -321,7 +317,7 @@ function aufbauen(ctx) {
   }
 
   // ---------- Terminal für Wiederholungsprüfungen an der Anlieferung ----------
-  const TERMINAL = { x: -33.6, z: -17.4 };
+  const TERMINAL = { x: WEST + 2.4, z: -17.4 };
   ctx.box(0.9, 1.05, 0.6, 0x3a3f45, TERMINAL.x, 0, TERMINAL.z);
   const bildschirm = quader(0.8, 0.5, 0.06, 0x10243d, TERMINAL.x, 1.3, TERMINAL.z - 0.2, { emissive: 0x0b2a55 }); bildschirm.rotation.x = -0.35;
   const sTerm = ctx.schild('Wiederholungsprüfung', '#004993', 1.6, 0.25); sTerm.position.set(TERMINAL.x, 1.85, TERMINAL.z - 0.25);
@@ -345,7 +341,7 @@ function aufbauen(ctx) {
       if (weltKabel) { weltKabel.weg(); weltKabel = null; } weltSpitze.visible = false;
       const m = aktuell.modell.gruppe, sx = m.position.x;
       baender.rueck = true;
-      await tween((sx + 37.5) / BAND_TEMPO, p => { m.position.x = sx + (-37.5 - sx) * p; });
+      await tween((sx - WEST + 1.5) / BAND_TEMPO, p => { m.position.x = sx + (WEST - 1.5 - sx) * p; });
       baender.rueck = false;
       G.remove(m); aktuell = null;
     }
@@ -360,7 +356,7 @@ function aufbauen(ctx) {
 
   // ---------- Case und Wichtel ----------
   const sCase = ctx.schild('Bestanden', '#16a34a', 1.4, 0.35); sCase.position.set(WICHTELTUER.x, 2.5, WICHTELTUER.z + 0.18);
-  const sTuer = ctx.schild('Nur für Wichtel', '#1d6b2a', 1.6, 0.3); sTuer.position.set(WICHTELTUER.x, 1.75, WICHTELTUER.z + 0.18);
+  const sTuer = ctx.schild('Nur für Veranstaltungswichtel', '#1d6b2a', 2.6, 0.3); sTuer.position.set(WICHTELTUER.x, 1.75, WICHTELTUER.z + 0.18);
   quader(1.8, 0.1, 0.1, 0x1d6b2a, WICHTELTUER.x, 1.45, WICHTELTUER.z + 0.17);
   function baueCase() {
     const c = new THREE.Group();
@@ -377,7 +373,16 @@ function aufbauen(ctx) {
     for (const x of [-0.45, 0.45]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), mat(0x333333)); r.rotation.x = Math.PI / 2; r.position.set(x, 0.0, 0.52); c.add(r); }
     G.add(c); return c;
   }
-  function baueWichtel() {
+  function namensschild(text) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(29,107,42,.9)'; x.beginPath(); x.roundRect(4, 4, 248, 56, 14); x.fill();
+    x.fillStyle = '#fff'; x.font = 'bold 36px Segoe UI, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 34);
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx })); s.scale.set(0.6, 0.15, 1); s.position.y = 1.62; s.visible = false;
+    return s;
+  }
+  // Veranstaltungswichtel; name = "Hand 1" usw. (schwebt über dem Kopf, wenn man nah dran ist)
+  function baueWichtel(name) {
     const w = new THREE.Group();
     const teile = [];
     const t = (geo, farbe, x, y, z) => { const m = new THREE.Mesh(geo, mat(farbe)); m.position.set(x, y, z); w.add(m); teile.push(m); m.userData.farbe = farbe; return m; };
@@ -393,14 +398,21 @@ function aufbauen(ctx) {
     t(new THREE.ConeGeometry(0.18, 0.42, 4), 0x1a7a30, 0, 1.13, 0).rotation.y = Math.PI / 4;
     t(new THREE.SphereGeometry(0.05, 8, 6), 0xf2f2f2, 0, 1.36, 0);
     w.userData = { teile, beinL, beinR, armL, armR, phase: Math.random() * 6 };
+    if (name) { w.userData.schild = namensschild(name); w.add(w.userData.schild); }
     G.add(w); return w;
   }
   const WICHTEL_HEIM = [{ x: CASE_POS.x - 1.4, z: CASE_POS.z }, { x: CASE_POS.x + 1.4, z: CASE_POS.z }];
   let wichtel = [];
+  // Nummern der Hände: nach einer Explosion rücken die nächsten nach, nach Hand 10 geht es wieder bei 1 los
+  let handNr = ctx.fortschritt.lesen('r2_hand', 1);
+  const handName = (i) => 'Hand ' + (((handNr - 1 + i) % 10) + 1);
+  ctx.jedesBild(() => {
+    for (const w of wichtel) if (w.userData.schild) w.userData.schild.visible = Math.hypot(ctx.spieler.x - w.position.x, ctx.spieler.z - w.position.z) < 1.6;
+  });
   function neueWichtel(ausTuer = false) {
     wichtel.forEach(w => G.remove(w));
     wichtel = WICHTEL_HEIM.map((h, i) => {
-      const w = baueWichtel();
+      const w = baueWichtel(handName(i));
       if (ausTuer) w.position.set(WICHTELTUER.x + (i - 0.5) * 0.6, 0, WICHTELTUER.z - 1.5 - i * 0.6); else w.position.set(h.x, 0, h.z);
       w.rotation.y = 0;
       return w;
@@ -441,7 +453,7 @@ function aufbauen(ctx) {
 
   // ---------- Rundumleuchten ----------
   const sirenen = [];
-  for (const [x, z, rot] of [[-2.5, -25.75, 0], [-35.75, -24, Math.PI / 2], [-35.75, -12, Math.PI / 2], [-0.25, -16, -Math.PI / 2]]) {
+  for (const [x, z, rot] of [[-2.5, -25.75, 0], [WEST + 0.25, -24, Math.PI / 2], [WEST + 0.25, -12, Math.PI / 2], [-0.25, -16, -Math.PI / 2]]) {
     const s = new THREE.Group(); s.position.set(x, 4.3, z); s.rotation.y = rot; G.add(s);
     const halter = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.5), mat(0x333333)); halter.position.set(0, -0.08, 0.25); s.add(halter);
     const fuss = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.12, 20), mat(0x222222)); fuss.position.set(0, 0, 0.42); s.add(fuss);
@@ -488,7 +500,7 @@ function aufbauen(ctx) {
     const klemme = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.03), mat(0xc9ccd0)); klemme.position.set(0, 0.21, 0.015); m.add(klemme);
     return m;
   }
-  const HALTER_MG = { x: -14.2, z: -3.2 }, HALTER_KB = { x: -15.8, z: -3.2 };
+  const HALTER_MG = { x: -13.4, z: -3.2 }, HALTER_KB = { x: -14.8, z: -3.2 };
   for (const h of [HALTER_MG, HALTER_KB]) {
     quader(1.0, 1.2, 0.08, 0x4a5058, h.x, 1.6, h.z);
     quader(0.6, 0.06, 0.15, 0x8a9099, h.x, 1.1, h.z - 0.1);
@@ -545,8 +557,8 @@ function aufbauen(ctx) {
   {
     const { fluss, erkl } = R2.diagramm.bilder();
     // hinter dem Förderband, groß und leicht zum Prüfplatz gedreht
-    metaplanwand(fluss, -28.4, -23.6, 0.18, 5.0, 4.15, 0.45);
-    metaplanwand(erkl, -17.1, -23.8, -0.15, 5.0, 2.65, 1.2);
+    metaplanwand(fluss, -26.4, -23.6, 0.18, 5.0, 4.15, 0.45);
+    metaplanwand(erkl, -16.9, -23.8, -0.15, 4.8, 2.6, 1.2);
   }
   // Anleitungsgemälde an der Ostwand
   function gemaelde(titel, absaetze, zeichne) {
@@ -592,7 +604,7 @@ function aufbauen(ctx) {
   ];
   // Südwand neben der Eingangstür, von links nach rechts lesbar (Blick nach Süden: Osten ist links).
   // Zwischen Bild 1 und 2 hängen Messgerät und Klemmbrett.
-  bilder.forEach(([t, abs, ik], i) => wandbild(gemaelde(t, abs, ik), 5.0, 3.7, [-10.5, -19.3, -24.8, -30.3][i], 2.55, -3.2, Math.PI));
+  bilder.forEach(([t, abs, ik], i) => wandbild(gemaelde(t, abs, ik), 4.6, 3.41, [-10.1, -17.8, -22.7, -27.6][i], 2.5, -3.2, Math.PI));
 
   // ---------- Geräteablauf ----------
   function setzeGeraetAuf(x, y, z) { aktuell.modell.gruppe.position.set(x, y, z); }
@@ -604,9 +616,9 @@ function aufbauen(ctx) {
     aktuell = { g, modell: R2.baueModell(g) };
     aktuell.modell.gruppe.rotation.y = 0;
     G.add(aktuell.modell.gruppe);
-    setzeGeraetAuf(-37.5, BAND_Y, PRUEFPLATZ.z);
+    setzeGeraetAuf(WEST - 1.5, BAND_Y, PRUEFPLATZ.z);
     baender.haupt = true;
-    const start = -37.5, dauer = (PRUEFPLATZ.x - start) / BAND_TEMPO;
+    const start = WEST - 1.5, dauer = (PRUEFPLATZ.x - start) / BAND_TEMPO;
     await tween(dauer, p => setzeGeraetAuf(start + (PRUEFPLATZ.x - start) * p, BAND_Y, PRUEFPLATZ.z));
     baender.haupt = false;
     phase = 'bereit';
@@ -712,9 +724,11 @@ function aufbauen(ctx) {
     const richtig = besteht === !g.defekt;
     await druecke(besteht ? knopfG : knopfR);
     if (weltKabel) { weltKabel.weg(); weltKabel = null; } weltSpitze.visible = false;
-    // Fehlerfreies Gerät abgenommen: zusätzlich muss das Protokoll vollständig und richtig sein
-    if (besteht && !g.defekt) {
-      const fehler = R2.protokoll.pruefe(g, ctx.fortschritt.lesen('r2_prot_' + g.id, {}));
+    // Fehlerfreies Gerät abgenommen: Protokoll muss vollständig und richtig sein.
+    // Defektes Gerät aussortiert: Der Mangel muss im Protokoll stehen.
+    if (besteht !== g.defekt) {
+      const daten = ctx.fortschritt.lesen('r2_prot_' + g.id, {});
+      const fehler = besteht ? R2.protokoll.pruefe(g, daten) : R2.protokoll.pruefeMangel(g, daten);
       if (fehler.length) {
         console.info('Prüfprotokoll fehlerhaft:', fehler);
         zaehle(g.id, 'protokoll');
@@ -749,7 +763,7 @@ function aufbauen(ctx) {
       phase = 'fertig';
       if (warWiederholung) { melde('Wiederholungsprüfung abgeschlossen.'); return; }
       ctx.fortschritt.erledigt('raum2');
-      ctx.zeigePanel('<h2>Prüfhalle geschafft</h2><p>Du hast alle Geräte richtig beurteilt. Die Wichtel sind stolz auf dich.</p><p>Dein Zertifikat holst du am Drucker neben der Tür ab.</p>');
+      ctx.zeigePanel('<h2>Prüfhalle geschafft</h2><p>Du hast alle Geräte richtig beurteilt. Die Veranstaltungswichtel sind stolz auf dich.</p><p>Dein Zertifikat holst du am Drucker neben der Tür ab.</p>');
       return;
     }
     await warte(1.0);
@@ -761,23 +775,29 @@ function aufbauen(ctx) {
     const sp = ctx.spieler;
     const { kopf, gesicht } = ctx.figur;
     ctx.steuerung(false);
-    const start = new THREE.Vector3(-6, 0, -1.5);                 // aus dem Flur durch die Hallentür
-    const richt = new THREE.Vector3(start.x - sp.x, 0, start.z - sp.z).normalize();
+    // Hand 1 kommt von ihrem Platz, hüpft über das Förderband und läuft zur Spielfigur
+    const w = wichtel[0];
+    const heim = w.position.clone().setY(0);
+    const vorBand = new THREE.Vector3(heim.x, 0, PRUEFPLATZ.z - 1.4);
+    const hinterBand = new THREE.Vector3(heim.x, 0, PRUEFPLATZ.z + 1.4);
+    const richt = new THREE.Vector3(hinterBand.x - sp.x, 0, hinterBand.z - sp.z);
+    if (richt.lengthSq() < 0.01) richt.set(0, 0, -1);
+    richt.normalize();
     const ziel = new THREE.Vector3(sp.x + richt.x * 0.95, 0, sp.z + richt.z * 0.95);
     sp.richtung = Math.atan2(richt.x, richt.z);
-    const w = baueWichtel();
-    w.position.copy(start);
-    w.rotation.y = Math.atan2(ziel.x - start.x, ziel.z - start.z);
     // Klemmbrett: aus der Hand der Figur, sonst bringt der Wichtel eins von der Wand mit
     const kb = baueKlemmbrett(); kb.scale.setScalar(0.8); G.add(kb);
-    const hand = () => w.position.clone().add(new THREE.Vector3(0, 0.55, 0)).addScaledVector(richt, -0.2);
+    const hand = () => w.position.clone().add(new THREE.Vector3(Math.sin(w.rotation.y) * 0.2, 0.55, Math.cos(w.rotation.y) * 0.2));
     const hatteKB = hatKlemmbrett;
     kb.visible = !hatteKB;
-    const weg = start.distanceTo(ziel);
-    await tween(weg / 4.5, (p, dt) => {
-      w.position.lerpVectors(start, ziel, p); laufAnim(w, dt, 2.8);
-      kb.position.copy(hand()); kb.rotation.set(0, w.rotation.y, 0);
-    });
+    const lauf = (a, b, hopsen = false) => {
+      w.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+      return tween(a.distanceTo(b) / 4.5 + 0.01, (p, dt) => {
+        w.position.lerpVectors(a, b, p); w.position.y = hopsen ? Math.sin(p * Math.PI) * 1.4 : 0;
+        laufAnim(w, dt, 2.8); kb.position.copy(hand()); kb.rotation.set(0, w.rotation.y, 0);
+      });
+    };
+    await lauf(heim, vorBand); await lauf(vorBand, hinterBand, true); await lauf(hinterBand, ziel);
     stehAnim(w);
     w.rotation.y = Math.atan2(sp.x - w.position.x, sp.z - w.position.z);
     await warte(0.25);
@@ -824,12 +844,14 @@ function aufbauen(ctx) {
     await tween(0.3, p => { kb.position.lerpVectors(kv, handKB.getWorldPosition(new THREE.Vector3()), p); });
     G.remove(kb);
     hatKlemmbrett = true; ausruestung();
-    melde('Prüfprotokoll bitte neu ausfüllen. Und zwar sauber!', 6);
     ctx.steuerung(true);
-    // Wichtel verschwindet wieder durch die Hallentür
-    const wv = w.position.clone();
-    w.rotation.y = Math.atan2(start.x - wv.x, start.z - wv.z);
-    tween(wv.distanceTo(start) / 4.5, (p, dt) => { w.position.lerpVectors(wv, start, p); laufAnim(w, dt, 2.8); if (p >= 1) G.remove(w); });
+    // Hand 1 geht zurück auf ihren Platz
+    (async () => {
+      const a = w.position.clone().setY(0);
+      await lauf(a, hinterBand); await lauf(hinterBand, vorBand, true); await lauf(vorBand, heim);
+      w.position.y = 0; w.rotation.y = 0; stehAnim(w);
+    })();
+    await zeigeBinde('Prüfprotokoll bitte neu ausfüllen.<br>Und zwar vollständig!', 6);
   }
 
   async function katapultAblauf() {
@@ -861,7 +883,7 @@ function aufbauen(ctx) {
     await tween(2.2, (p, dt) => {
       if (!m.visible) return;
       v.y -= 9.81 * dt; m.position.addScaledVector(v, dt);
-      if (m.position.z < OFEN.front - 0.6) { m.visible = false; ofenFauchen(); return; }
+      if (m.position.z < OFEN.front - 0.2) { m.visible = false; ofenFauchen(); return; }
       m.rotation.x += drall.x * dt; m.rotation.y += drall.y * dt; m.rotation.z += drall.z * dt;
       if (m.position.y < 0) { m.position.y = 0; v.multiplyScalar(0.4); v.y = Math.abs(v.y); }
     });
@@ -959,13 +981,15 @@ function aufbauen(ctx) {
     wichtel.forEach(w => G.remove(w));
     await warte(1.0);
     traenen.forEach(t => G.remove(t)); traenen.length = 0; traenenUpdate = false;
+    handNr = ((handNr + 1) % 10) + 1;
+    ctx.fortschritt.schreiben('r2_hand', handNr);
     wichtelKommen();
   }
 
   // Lamellenvorhang wackelt, wenn etwas durchfährt; HUD aktualisieren
   ctx.jedesBild(() => {
     zeigeHud();
-    const naeh = aktuell && aktuell.modell.gruppe.position.x < -34.5 && phase === 'anliefern';
+    const naeh = aktuell && aktuell.modell.gruppe.position.x < WEST + 1.5 && phase === 'anliefern';
     G.children.forEach(o => { if (o.userData.lamelle) o.rotation.z = naeh ? Math.sin(performance.now() / 90 + o.position.z * 3) * 0.3 : 0; });
   });
 

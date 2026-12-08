@@ -80,6 +80,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => tasten.delete(e.code));
+// Fenster verliert den Fokus (z. B. Alt+Tab): losgelassene Tasten kommen nicht mehr an, also alle freigeben
+addEventListener('blur', () => tasten.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden) tasten.clear(); });
 let ziehen = null;
 renderer.domElement.addEventListener('pointerdown', e => { ziehen = { x: e.clientX, y: e.clientY }; });
 addEventListener('pointerup', () => { ziehen = null; });

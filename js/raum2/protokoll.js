@@ -252,6 +252,21 @@ function pruefe(g, d) {
   return f;
 }
 
+// Defektes Gerät auf Rot: Der Mangel muss im Protokoll stehen. Bei einem fehlerhaften Messwert
+// die Messung mit Grenzwert, Messwert und n.i.O., bei einem Sichtmangel der Punkt der Sichtprüfung als n.i.O.
+function pruefeMangel(g, d) {
+  const f = [];
+  const schlecht = Object.entries(g.loesung.soll).filter(([k, s]) => !istIO(k, s.mw[0], s.gw));
+  if (schlecht.length) {
+    const drin = schlecht.some(([k, s]) => gleich(zahlAus(d['m_' + k + '_gw']), s.gw)
+      && s.mw.some(v => gleich(zahlAus(d['m_' + k + '_mw']), v)) && d['m_' + k + '_e'] === 'nio');
+    if (!drin) f.push('Mangel nicht eingetragen: ' + schlecht.map(([k]) => k).join(' oder '));
+  } else {
+    for (const [k, t] of SICHT) if (!g.sicht[k] && d['s_' + k] !== 'nio') f.push('Sichtprüfung: ' + t);
+  }
+  return f;
+}
+
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe, luecken, druckeSeite } });
+Object.assign(window.LF2.r2, { protokoll: { oeffne, html, musterDaten, pruefe, pruefeMangel, luecken, druckeSeite } });
 })();
