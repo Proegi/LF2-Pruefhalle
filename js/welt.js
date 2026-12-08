@@ -13,7 +13,7 @@ const DICKE = 0.3;
 const RAEUME = [
   { id: 'start', name: 'Startraum',  farbe: 0x8fd18f, x1: -10, x2: 10,  z1: 3,   z2: 21, tuer: { x: 0,   z: 3 } },
   { id: 'raum1', name: 'Raum 1',     farbe: 0x7fb2e5, x1: -36, x2: -10, z1: 3,   z2: 27, tuer: { x: -23, z: 3 } },
-  { id: 'raum2', name: 'Prüfhalle',  farbe: 0xb9b9b4, schildfarbe: 0x004993, x1: -27, x2: -2.5, z1: -24, z2: -3, tuer: { x: -6,  z: -3 } },
+  { id: 'raum2', name: 'Prüfhalle',  tuerschild: 'DIN VDE 0701/0702', schildbreite: 4.2, farbe: 0xb9b9b4, schildfarbe: 0x004993, x1: -27, x2: -2.5, z1: -24, z2: -3, tuer: { x: -6,  z: -3 } },
   { id: 'raum3', name: 'Raum 3',     farbe: 0xc39be0, x1: 0,   x2: 36,  z1: -31, z2: -3, tuer: { x: 6,   z: -3 } },
 ];
 const FLUR = { id: 'flur', name: 'Flur', farbe: 0xd0d0d0, x1: -36, x2: 36, z1: -3, z2: 3 };
@@ -81,6 +81,8 @@ function schild(text, farbe = '#004993', breite = 2.8, hoehe = 0.7) {
   g.fillStyle = farbe; g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = '#fff';
   g.font = `bold ${Math.round(c.height * 0.55)}px Segoe UI, Arial`;
+  const passt = (c.width * 0.92) / g.measureText(text).width;
+  if (passt < 1) g.font = `bold ${Math.round(c.height * 0.55 * passt)}px Segoe UI, Arial`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, c.width / 2, c.height / 2);
   const tex = new THREE.CanvasTexture(c);
@@ -124,7 +126,7 @@ function baueWelt(szene) {
 
   // Türschilder auf der Flurseite
   for (const r of RAEUME) {
-    const s = schild(r.name, '#' + (r.schildfarbe ?? r.farbe).toString(16).padStart(6, '0'));
+    const s = schild(r.tuerschild ?? r.name, '#' + (r.schildfarbe ?? r.farbe).toString(16).padStart(6, '0'), r.schildbreite);
     if (r.tuer.z > 0) { s.position.set(r.tuer.x, TUERHOEHE + 0.5, r.tuer.z - 0.17); s.rotation.y = Math.PI; }
     else s.position.set(r.tuer.x, TUERHOEHE + 0.5, r.tuer.z + 0.17);
     szene.add(s);

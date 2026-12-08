@@ -73,6 +73,7 @@ function aufbauen(ctx) {
   function zeigeHud() {
     const imRaum = ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id === 'raum2';
     const dabei = [hatMessgeraet && 'Messgerät', hatKlemmbrett && 'Klemmbrett (Tab)'].filter(Boolean);
+    hud.style.display = 'none'; return;   // Anzeige oben links abgeschaltet (Nutzerwunsch)
     if (!imRaum && !dabei.length) { hud.style.display = 'none'; return; }
     hud.style.display = 'block';
     hud.innerHTML = (imRaum ? `Geprüfte Geräte: <b>${Math.min(index, R2.GERAETE.length)} / ${R2.GERAETE.length}</b><br>` : '')
@@ -219,7 +220,6 @@ function aufbauen(ctx) {
     koerper.position.set(OFEN.x, 2.45, OFEN.front - 1.3); G.add(koerper);
     var glut = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.7), new THREE.MeshBasicMaterial({ color: 0xff6a10 })); glut.position.set(OFEN.x, 3.05, OFEN.front + 0.01); G.add(glut);
     const kern = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshBasicMaterial({ color: 0xffd040 })); kern.position.set(OFEN.x, 2.8, OFEN.front + 0.02); G.add(kern);
-    const sOfen = ctx.schild('Brennofen', '#333333', 1.4, 0.28); sOfen.position.set(OFEN.x, 4.5, NORD + 0.41);
     var ofenFlamme = 0;
     ctx.jedesBild(dt => {
       const f = Math.sin(performance.now() / 90) * 0.15 + Math.sin(performance.now() / 37) * 0.1;
@@ -358,7 +358,6 @@ function aufbauen(ctx) {
   }
 
   // ---------- Case und Wichtel ----------
-  const sCase = ctx.schild('Bestanden', '#16a34a', 1.4, 0.35); sCase.position.set(WICHTELTUER.x, 2.5, WICHTELTUER.z + 0.18);
   const sTuer = ctx.schild('Nur für Veranstaltungswichtel', '#1d6b2a', 2.6, 0.3); sTuer.position.set(WICHTELTUER.x, 1.75, WICHTELTUER.z + 0.18);
   quader(1.8, 0.1, 0.1, 0x1d6b2a, WICHTELTUER.x, 1.45, WICHTELTUER.z + 0.17);
   function baueCase() {
@@ -602,7 +601,7 @@ function aufbauen(ctx) {
   const bilder = [
     ['1. Ausrüsten', ['Gleich hier hängen das Messgerät und das Klemmbrett mit den Prüfprotokollen. Nimm beides mit E.', 'Mit Tab öffnest und schließt du in der Halle das Protokoll des Geräts auf dem Prüfplatz, auch während du misst.'], ikon.ausruesten],
     ['2. Untersuchen', ['1. Geh zum Prüfplatz und drück E.', '2. Dreh das Gerät und schau es dir genau an.', '3. Mach die Sichtprüfung.', '4. Finde die Schutzklasse heraus.', '5. Trag Prüfanlass und Schutzklasse ins Protokoll ein.', '6. Kreuze jeden Punkt der Sichtprüfung als i.O. oder n.i.O. an.'], ikon.geraet],
-    ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm auf den Metaplanwänden hinter dem Förderband. Mit Q siehst du es jederzeit groß.', 'Am Prüfling erklärt dir der Kasten „Wie messe ich?“ das Messgerät.', 'Trag jede Messung mit Grenzwert, Messwert und i.O. oder n.i.O. ins Protokoll ein.'], ikon.messen],
+    ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm auf den Metaplanwänden hinter dem Förderband. Mit Q siehst du es jederzeit groß.', 'Je nach Schutzklasse misst du den Schutzleiterwiderstand, den Isolationswiderstand und einen Ableitstrom: Schutzleiterstrom, Berührungsstrom oder Ersatzableitstrom.', 'Am Prüfling erklärt dir der Kasten „Wie messe ich?“ das Messgerät.', 'Trag jede Messung mit Grenzwert, Messwert und i.O. oder n.i.O. ins Protokoll ein.'], ikon.messen],
     ['4. Entscheiden', ['Speichere das Protokoll als PDF und leg es auf deinem Rechner ab. Dann öffnen sich die Abdeckungen am Pult.', 'Grün: Das Gerät besteht. Rot: Das Gerät fällt durch.'], ikon.entscheiden],
   ];
   // Südwand neben der Eingangstür, von links nach rechts lesbar (Blick nach Süden: Osten ist links).
