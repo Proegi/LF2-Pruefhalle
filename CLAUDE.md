@@ -20,7 +20,7 @@ Veröffentlicht über GitHub Pages: https://proegi.github.io/LF2-Pruefhalle/
 ## Technik
 
 - three.js 0.170.0 über Import-Map von unpkg (nur Kernmodul, siehe `index.html`). Derzeit nur `BoxGeometry`, `MeshLambertMaterial`, `CanvasTexture` für Schilder.
-- ES-Module in mehreren Dateien. Lokal deshalb nicht per Doppelklick öffnen, sondern über einen kleinen Webserver, z. B. `python -m http.server` im Repo-Ordner und dann `http://localhost:8000`.
+- three.js wird in `index.html` als Modul geladen und als `window.THREE` bereitgestellt. Die Spieldateien sind klassische Skripte (keine ES-Module, kein `import`/`export`), damit `index.html` auch per Doppelklick ohne Webserver startet. Jede Datei ist in `(() => { ... })();` gekapselt und meldet sich über `window.LF2` an. Neue Dateien in die Liste `DATEIEN` in `index.html` eintragen.
 - Kein Build-Schritt, keine npm-Abhängigkeiten.
 - Spielstand in `localStorage` mit Präfix `lf2spiel_`.
 
@@ -53,7 +53,7 @@ Türen sind 3 m breit und 3 m hoch, Wände 4 m hoch.
 
 ## Schnittstelle für Räume
 
-Jedes Raummodul exportiert `aufbauen(ctx)`. `ctx` enthält:
+Jede Raumdatei registriert sich mit `window.LF2.raeume.<raumId> = { aufbauen };` und baut den Raum in `aufbauen(ctx)` auf. `ctx` enthält:
 
 - `ctx.raum`: Bereich `{ x1, x2, z1, z2, tuer }` in Weltkoordinaten, `ctx.mitte`: `{ x, z }`
 - `ctx.box(w, h, d, farbe, x, y, z, { kollision })`: Quader, `y` ist die Unterkante. Standardmäßig mit Kollision (man kann draufspringen).

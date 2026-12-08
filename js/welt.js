@@ -1,20 +1,21 @@
+(() => {
+const THREE = window.THREE;
 // Grundriss: Startraum (Süden), Flur (Ost-West), drei Aufgabenräume (Norden).
 // Koordinaten in Metern, y ist oben. Alle Wände achsenparallel.
-import * as THREE from 'three';
 
-export const WANDHOEHE = 4;
-export const TUERBREITE = 3;
-export const TUERHOEHE = 3;
+const WANDHOEHE = 4;
+const TUERBREITE = 3;
+const TUERHOEHE = 3;
 const DICKE = 0.3;
 
 // Räume mit Bereich und Tür (Türmitte auf der Flurseite)
-export const RAEUME = [
+const RAEUME = [
   { id: 'start', name: 'Startraum', farbe: 0x8fd18f, x1: -6,  x2: 6,  z1: 2,   z2: 12, tuer: { x: 0,   z: 2 } },
   { id: 'raum1', name: 'Raum 1',    farbe: 0x7fb2e5, x1: -18, x2: -6, z1: -14, z2: -2, tuer: { x: -12, z: -2 } },
   { id: 'raum2', name: 'Raum 2',    farbe: 0xf3b562, x1: -6,  x2: 6,  z1: -14, z2: -2, tuer: { x: 0,   z: -2 } },
   { id: 'raum3', name: 'Raum 3',    farbe: 0xc39be0, x1: 6,   x2: 18, z1: -14, z2: -2, tuer: { x: 12,  z: -2 } },
 ];
-export const FLUR = { id: 'flur', name: 'Flur', farbe: 0xd0d0d0, x1: -18, x2: 18, z1: -2, z2: 2 };
+const FLUR = { id: 'flur', name: 'Flur', farbe: 0xd0d0d0, x1: -18, x2: 18, z1: -2, z2: 2 };
 
 // Wandsegment von (x1,z1) nach (x2,z2) mit Türöffnungen (Liste von Mittelpunkten entlang der Wand)
 function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {
@@ -57,7 +58,7 @@ function boden(welt, r) {
   welt.szene.add(m);
 }
 
-export function schild(text, farbe = '#004993', breite = 2.8, hoehe = 0.7) {
+function schild(text, farbe = '#004993', breite = 2.8, hoehe = 0.7) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = Math.round(512 * hoehe / breite);
   const g = c.getContext('2d');
@@ -71,7 +72,7 @@ export function schild(text, farbe = '#004993', breite = 2.8, hoehe = 0.7) {
   return new THREE.Mesh(new THREE.PlaneGeometry(breite, hoehe), new THREE.MeshBasicMaterial({ map: tex }));
 }
 
-export function baueWelt(szene) {
+function baueWelt(szene) {
   const welt = { szene, kollider: [], kameraHindernisse: [] };
 
   for (const r of [...RAEUME, FLUR]) boden(welt, r);
@@ -106,9 +107,11 @@ export function baueWelt(szene) {
   return welt;
 }
 
-export function ortVon(x, z) {
+function ortVon(x, z) {
   for (const r of [...RAEUME, FLUR]) {
     if (x >= r.x1 && x <= r.x2 && z >= r.z1 && z <= r.z2) return r;
   }
   return FLUR;
 }
+window.LF2.welt = { WANDHOEHE, TUERBREITE, TUERHOEHE, RAEUME, FLUR, schild, baueWelt, ortVon };
+})();

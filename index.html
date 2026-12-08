@@ -34,6 +34,20 @@
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js" } }
 </script>
-<script type="module" src="js/main.js"></script>
+<script type="module">
+// three.js als Modul laden, danach die Spieldateien als klassische Skripte (läuft so auch per Doppelklick ohne Webserver)
+import * as THREE from 'three';
+window.THREE = THREE;
+window.LF2 = { raeume: {} };
+const DATEIEN = ['js/welt.js', 'js/raeume/startraum.js', 'js/raeume/raum1.js', 'js/raeume/raum2.js', 'js/raeume/raum3.js', 'js/main.js'];
+for (const src of DATEIEN) {
+  await new Promise((ok, fehler) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok;
+    s.onerror = () => { document.getElementById('laden').textContent = 'Datei fehlt: ' + src; fehler(); };
+    document.body.appendChild(s);
+  });
+}
+</script>
 </body>
 </html>

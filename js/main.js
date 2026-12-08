@@ -1,17 +1,14 @@
+(() => {
+const THREE = window.THREE;
 // Spielkern: Szene, Spielfigur, Steuerung, Kamera, Interaktion, Fortschritt.
 // Räume liegen in js/raeume/*.js und werden über ctx (siehe erstelleCtx) aufgebaut.
-import * as THREE from 'three';
-import { baueWelt, ortVon, RAEUME, schild } from './welt.js';
-import * as startraum from './raeume/startraum.js';
-import * as raum1 from './raeume/raum1.js';
-import * as raum2 from './raeume/raum2.js';
-import * as raum3 from './raeume/raum3.js';
 
-const RAUM_MODULE = { start: startraum, raum1, raum2, raum3 };
+const { baueWelt, ortVon, RAEUME, schild } = window.LF2.welt;
+const RAUM_MODULE = window.LF2.raeume;
 const SPEICHER = 'lf2spiel_';
 
 // ---------- Fortschritt (localStorage) ----------
-export const fortschritt = {
+const fortschritt = {
   lesen(k, std = null) { try { const v = localStorage.getItem(SPEICHER + k); return v === null ? std : JSON.parse(v); } catch { return std; } },
   schreiben(k, v) { try { localStorage.setItem(SPEICHER + k, JSON.stringify(v)); } catch {} },
   istErledigt(raumId) { return !!this.lesen('erledigt_' + raumId, false); },
@@ -85,14 +82,14 @@ renderer.domElement.addEventListener('wheel', e => { kamAbstand = Math.min(12, M
 const panel = document.getElementById('panel');
 const panelInhalt = document.getElementById('panelInhalt');
 let panelBeimSchliessen = null;
-export function zeigePanel(html, beimSchliessen = null) {
+function zeigePanel(html, beimSchliessen = null) {
   panelInhalt.innerHTML = '';
   if (typeof html === 'string') panelInhalt.innerHTML = html; else panelInhalt.appendChild(html);
   panel.style.display = 'flex';
   panelOffen = true; tasten.clear();
   panelBeimSchliessen = beimSchliessen;
 }
-export function schliessePanel() {
+function schliessePanel() {
   panel.style.display = 'none';
   panelOffen = false;
   const f = panelBeimSchliessen; panelBeimSchliessen = null;
@@ -243,3 +240,5 @@ function schleife(jetzt) {
 }
 document.getElementById('laden').remove();
 requestAnimationFrame(schleife);
+
+})();

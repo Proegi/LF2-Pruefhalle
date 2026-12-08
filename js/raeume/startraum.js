@@ -1,5 +1,7 @@
+(() => {
+const THREE = window.THREE;
 // Startraum: Begrüßung, Übersicht über den Fortschritt.
-export function aufbauen(ctx) {
+function aufbauen(ctx) {
   const { mitte, raum } = ctx;
   const tafel = ctx.schild('LF2 Prüfhalle', '#004993', 6, 1.2);
   tafel.position.set(mitte.x, 2.6, raum.z2 - 0.17);
@@ -22,3 +24,5 @@ export function aufbauen(ctx) {
     },
   });
 }
+window.LF2.raeume.start = { aufbauen };
+})();
