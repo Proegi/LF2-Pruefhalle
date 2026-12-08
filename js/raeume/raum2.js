@@ -241,9 +241,9 @@ function aufbauen(ctx) {
     const b = basis.getContext('2d'); b.fillStyle = '#0c0c0c'; b.fillRect(0, 0, c.width, c.height); b.fillStyle = '#3a1208';
     for (let i = 0; i < SP; i++) for (let j = 0; j < ZE; j++) b.fillRect(i * P + 1, j * P + 1, 2, 2);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const band = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 0.62), new THREE.MeshBasicMaterial({ map: tex }));
-    band.position.set(-24, 4.35, -25.82); G.add(band);
-    quader(19.9, 0.8, 0.12, 0x222222, -24, 4.35, -25.9);
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 0.35), new THREE.MeshBasicMaterial({ map: tex }));
+    band.position.set(-17.5, 4.65, -25.82); G.add(band);
+    quader(11.4, 0.47, 0.12, 0x222222, -17.5, 4.65, -25.9);
     let maske = null, text = '', spalte = 0, takt = 0;
     function neuerText() {
       const n = R2.GERAETE.length, g = Math.min(index, n);
@@ -294,6 +294,30 @@ function aufbauen(ctx) {
     el.innerHTML = inhalt + '<p style="text-align:right;margin-top:12px"><button type="button">Als PDF speichern</button></p>';
     el.querySelector('button').onclick = () => R2.protokoll.druckeSeite(inhalt, 'Zertifikat_Pruefhalle');
     ctx.zeigePanel(el, null, { breit: true });
+  }
+
+  // ---------- Debug: Prüfhalle zurücksetzen (hinten links in der Ecke, unter der Rundumleuchte) ----------
+  {
+    const RX = -35.8, RZ = -24.6;
+    quader(0.12, 0.5, 0.5, 0x333333, RX, 1.3, RZ);
+    const k = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 24), 0xc81e1e, RX + 0.11, 1.3, RZ); k.rotation.z = -Math.PI / 2;
+    const sR = ctx.schild('Debug: Zurücksetzen', '#b32c22', 1.3, 0.22); sR.position.set(RX + 0.07, 1.75, RZ); sR.rotation.y = Math.PI / 2;
+    ctx.interaktion({ x: RX + 1.0, z: RZ, reichweite: 1.4, titel: 'Debug: alle geprüften Geräte zurücksetzen',
+      aktion() {
+        const el = document.createElement('div');
+        const frage = (text, ja, weiter) => {
+          el.innerHTML = `<h2>Prüfhalle zurücksetzen</h2><p>${text}</p><p style="display:flex;gap:10px;justify-content:flex-end">
+            <button type="button" class="nein" style="background:#777">Abbrechen</button><button type="button" class="ja" style="background:#c81e1e">${ja}</button></p>`;
+          el.querySelector('.nein').onclick = () => ctx.schliessePanel();
+          el.querySelector('.ja').onclick = weiter;
+        };
+        frage('Damit werden alle geprüften Geräte, alle Protokolle und der Verlauf für das Zertifikat gelöscht. Willst du das wirklich?', 'Ja, zurücksetzen', () =>
+          frage('Bist du dir wirklich sicher? Das lässt sich nicht rückgängig machen.', 'Ja, ganz sicher', () => {
+            Object.keys(localStorage).filter(s => s.startsWith('lf2spiel_r2_') || s === 'lf2spiel_erledigt_raum2').forEach(s => localStorage.removeItem(s));
+            location.reload();
+          }));
+        ctx.zeigePanel(el);
+      } });
   }
 
   // ---------- Terminal für Wiederholungsprüfungen an der Anlieferung ----------
@@ -500,17 +524,17 @@ function aufbauen(ctx) {
     return grp;
   }
   // Ablaufdiagramm und Erklärungen auf Metaplanwänden links und rechts vom Prüfplatz, zum Spieler gedreht
-  function metaplanwand(canvas, x, z, blick) {
+  function metaplanwand(canvas, x, z, blick, B, H, U) {
     const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = blick; G.add(grp);
-    const B = 2.3, H = 2.0, U = 0.55;
     const wand = new THREE.Mesh(new THREE.BoxGeometry(B, H, 0.05), mat(0x2f5f9e)); wand.position.y = U + H / 2; grp.add(wand);
     const rahmen = new THREE.Mesh(new THREE.BoxGeometry(B + 0.08, H + 0.08, 0.04), mat(0x9aa0a6)); rahmen.position.set(0, U + H / 2, -0.01); grp.add(rahmen);
     for (const dx of [-B / 2 + 0.1, B / 2 - 0.1]) {
-      const bein = new THREE.Mesh(new THREE.BoxGeometry(0.05, U + H, 0.05), mat(0x9aa0a6)); bein.position.set(dx, (U + H) / 2, -0.05); grp.add(bein);
-      const fuss = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.8), mat(0x6d737a)); fuss.position.set(dx, 0.025, -0.05); grp.add(fuss);
+      const bein = new THREE.Mesh(new THREE.BoxGeometry(0.08, U + H, 0.08), mat(0x9aa0a6)); bein.position.set(dx, (U + H) / 2, -0.05); grp.add(bein);
+      const fuss = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 1.2), mat(0x6d737a)); fuss.position.set(dx, 0.025, -0.05); grp.add(fuss);
     }
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
-    const w = B - 0.2, h = Math.min(H - 0.2, w * canvas.height / canvas.width);
+    let w = B - 0.2, h = w * canvas.height / canvas.width;
+    if (h > H - 0.2) { h = H - 0.2; w = h * canvas.width / canvas.height; }
     const blatt = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); blatt.position.set(0, U + H / 2, 0.03); grp.add(blatt);
     for (const [px, py] of [[-w / 2 + 0.05, h / 2 - 0.05], [w / 2 - 0.05, h / 2 - 0.05]]) {
       const nadel = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), mat(0xd42020)); nadel.position.set(px, U + H / 2 + py, 0.05); grp.add(nadel);
@@ -520,9 +544,9 @@ function aufbauen(ctx) {
   }
   {
     const { fluss, erkl } = R2.diagramm.bilder();
-    const blickAuf = (x, z) => Math.atan2(PRUEFPLATZ.x - x, PRUEFPLATZ.z + 3 - z);
-    metaplanwand(fluss, -25.9, -18.0, blickAuf(-25.9, -18.0));
-    metaplanwand(erkl, -16.2, -18.2, blickAuf(-16.2, -18.2));
+    // hinter dem Förderband, groß und leicht zum Prüfplatz gedreht
+    metaplanwand(fluss, -28.4, -23.6, 0.18, 5.0, 4.15, 0.45);
+    metaplanwand(erkl, -17.1, -23.8, -0.15, 5.0, 2.65, 1.2);
   }
   // Anleitungsgemälde an der Ostwand
   function gemaelde(titel, absaetze, zeichne) {
@@ -563,7 +587,7 @@ function aufbauen(ctx) {
   const bilder = [
     ['1. Ausrüsten', ['Gleich hier hängen das Messgerät und das Klemmbrett mit den Prüfprotokollen. Nimm beides mit E.', 'Mit Tab öffnest und schließt du in der Halle das Protokoll des Geräts auf dem Prüfplatz, auch während du misst.'], ikon.ausruesten],
     ['2. Untersuchen', ['1. Geh zum Prüfplatz und drück E.', '2. Dreh das Gerät und schau es dir genau an.', '3. Mach die Sichtprüfung.', '4. Finde die Schutzklasse heraus.', '5. Trag Prüfanlass und Schutzklasse ins Protokoll ein.', '6. Kreuze jeden Punkt der Sichtprüfung als i.O. oder n.i.O. an.'], ikon.geraet],
-    ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm auf den Metaplanwänden neben dem Prüfplatz.', 'Am Prüfling erklärt dir der Kasten „Wie messe ich?“ das Messgerät.', 'Trag jede Messung mit Grenzwert, Messwert und i.O. oder n.i.O. ins Protokoll ein.'], ikon.messen],
+    ['3. Messen', ['Welche Messungen nötig sind, zeigt das Ablaufdiagramm auf den Metaplanwänden hinter dem Förderband. Mit Q siehst du es jederzeit groß.', 'Am Prüfling erklärt dir der Kasten „Wie messe ich?“ das Messgerät.', 'Trag jede Messung mit Grenzwert, Messwert und i.O. oder n.i.O. ins Protokoll ein.'], ikon.messen],
     ['4. Entscheiden', ['Speichere das Protokoll als PDF und leg es auf deinem Rechner ab. Dann öffnen sich die Abdeckungen am Pult.', 'Grün: Das Gerät besteht. Rot: Das Gerät fällt durch.'], ikon.entscheiden],
   ];
   // Südwand neben der Eingangstür, von links nach rechts lesbar (Blick nach Süden: Osten ist links).
@@ -599,9 +623,19 @@ function aufbauen(ctx) {
     } });
 
   // Tab öffnet und schließt das Protokoll, auch über der Geräteansicht
+  const ebeneZeigt = (art) => ctx.ebeneOffen() && !!document.querySelector(`#ebeneInhalt > [data-art="${art}"]`);
   ctx.taste('Tab', () => {
-    if (ctx.ebeneOffen()) { ctx.schliesseEbene(); return; }
+    if (ebeneZeigt('protokoll')) { ctx.schliesseEbene(); return; }
     oeffneProtokoll();
+  }, { immer: true });
+  // Q: Ablaufdiagramm groß ansehen (auch über der Geräteansicht)
+  ctx.taste('KeyQ', () => {
+    if (ebeneZeigt('diagramm')) { ctx.schliesseEbene(); return; }
+    const { fluss, erkl } = R2.diagramm.bilder();
+    const el = document.createElement('div'); el.dataset.art = 'diagramm';
+    el.innerHTML = '<h2 style="margin:0 0 8px;color:#004993">Ablaufdiagramm DIN VDE 0701/0702</h2><p style="margin:0 0 8px">Q schließt das Diagramm wieder.</p>';
+    for (const c of [fluss, erkl]) { const i = document.createElement('img'); i.src = c.toDataURL(); i.style.cssText = 'width:100%;display:block;margin-bottom:10px;border:1px solid #ddd'; el.appendChild(i); }
+    ctx.zeigeEbene(el);
   }, { immer: true });
   function oeffneProtokoll() {
     if (ctx.ortVon(ctx.spieler.x, ctx.spieler.z).id !== 'raum2') return;

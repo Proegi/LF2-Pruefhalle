@@ -134,7 +134,7 @@ function oeffne(ctx, g, { beiDruck, beiDebug }) {
   cssEinbauen();
   const schluessel = 'r2_prot_' + g.id;
   const daten = ctx.fortschritt.lesen(schluessel, {});
-  const el = document.createElement('div');
+  const el = document.createElement('div'); el.dataset.art = 'protokoll';
   function zeichne() {
     el.innerHTML = `<div class="pk-oben"><button type="button" class="debug">Debug: richtig ausfüllen</button></div>`
       + html(g, daten)

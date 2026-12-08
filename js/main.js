@@ -65,7 +65,8 @@ const immerTasten = {};      // code -> [fn], laufen auch bei offenem Fenster (z
 let panelOffen = false;
 let gesperrt = false;          // Steuerung während Zwischensequenzen aus
 addEventListener('keydown', e => {
-  if (immerTasten[e.code]) {
+  const tippt = e.target.matches?.('input[type=text], textarea') && e.code !== 'Tab';
+  if (immerTasten[e.code] && !tippt) {
     e.preventDefault();
     if (!gesperrt && !e.repeat) for (const f of immerTasten[e.code]) f();
     return;
