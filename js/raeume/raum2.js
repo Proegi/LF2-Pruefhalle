@@ -296,11 +296,12 @@ function aufbauen(ctx) {
 
   // ---------- Debug: Prüfhalle zurücksetzen (hinten links in der Ecke, unter der Rundumleuchte) ----------
   {
-    const RX = WEST + 0.2, RZ = NORD + 1.4;
-    quader(0.12, 0.5, 0.5, 0x333333, RX, 1.3, RZ);
-    const k = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 24), 0xc81e1e, RX + 0.11, 1.3, RZ); k.rotation.z = -Math.PI / 2;
-    const sR = ctx.schild('Debug: Zurücksetzen', '#b32c22', 1.3, 0.22); sR.position.set(RX + 0.07, 1.75, RZ); sR.rotation.y = Math.PI / 2;
-    ctx.interaktion({ x: RX + 1.0, z: RZ, reichweite: 1.4, titel: 'Debug: alle geprüften Geräte zurücksetzen',
+    // versteckt an der Nordwand hinter der Metaplanwand mit dem Ablaufdiagramm
+    const RX = -24.6, RZ = NORD + 0.2;
+    quader(0.5, 0.5, 0.12, 0x333333, RX, 1.3, RZ);
+    const k = mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.1, 24), 0xc81e1e, RX, 1.3, RZ + 0.11); k.rotation.x = Math.PI / 2;
+    const sR = ctx.schild('Debug: Zurücksetzen', '#b32c22', 1.3, 0.22); sR.position.set(RX, 1.75, RZ + 0.07);
+    ctx.interaktion({ x: RX, z: RZ + 0.8, reichweite: 1.2, titel: 'Debug: alle geprüften Geräte zurücksetzen',
       aktion() {
         const el = document.createElement('div');
         const frage = (text, ja, weiter) => {
