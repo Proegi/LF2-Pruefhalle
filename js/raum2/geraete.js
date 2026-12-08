@@ -251,7 +251,7 @@ const MODELLE = {
     for (const sx of [-0.27, 0.27]) zyl(kopf, 0.06, 0.03, 0x333333, sx, 0, 0, 'x', 'kunststoff', 'Neigeachse');
     // Rückseite
     zyl(g, 0.038, 0.03, 0x1f5fbf, 0.16, 0.11, -0.24, 'z', 'kunststoff', 'Netzeingang powerCON (mit Schutzkontakt)');
-    box(g, 0.035, 0.06, 0.02, 0xb02020, 0.02, 0.11, -0.235, 'schalter', 'Netzschalter (Kippschalter)');
+    box(g, 0.05, 0.065, 0.02, 0xb02020, 0.02, 0.175, -0.235, 'schalter', 'Netzschalter (Kippschalter)');
     schraube(g, -0.2, 0.12, -0.245);
     plakette(g, erdungszeichen(), 0.045, 0.045, -0.2, 0.19, -0.231, Math.PI, 'Erdungszeichen');
     plakette(g, textTextur(['Vortex Spot 400', '230 V~ 50 Hz 480 W', (x) => { x.font = 'bold 30px Arial'; x.fillText('Schutzklasse I', 8, 60); }], { w: 256, h: 110 }),
@@ -310,7 +310,7 @@ const MODELLE = {
     rp.userData.teilname = 'rueckplatte';
     for (const [x, y] of [[-0.12, 0.44], [0, 0.44], [0.12, 0.44]]) zyl(g, 0.025, 0.02, 0x111111, x, y, -0.236, 'z', 'kunststoff', 'Pegelregler');
     box(g, 0.05, 0.035, 0.02, 0x222222, -0.12, 0.22, -0.236, 'kunststoff', 'Netzeingang (zweipolig, ohne Schutzkontakt)');
-    box(g, 0.03, 0.05, 0.02, 0xb02020, 0.0, 0.22, -0.236, 'schalter', 'Netzschalter (Kippschalter)');
+    box(g, 0.045, 0.065, 0.02, 0xb02020, 0.12, 0.3, -0.236, 'schalter', 'Netzschalter (Kippschalter)');
     plakette(g, textTextur(['PA 12A  230 V~  300 W', (x) => {
       x.lineWidth = 4; x.strokeStyle = '#000'; x.strokeRect(170, 40, 60, 60); x.strokeRect(184, 54, 32, 32);
     }], { w: 256, h: 110 }), 0.16, 0.07, 0.12, 0.2, -0.233, Math.PI, 'Typenschild');

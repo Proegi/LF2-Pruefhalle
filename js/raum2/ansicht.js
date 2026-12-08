@@ -285,7 +285,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
     anschluss.querySelector('.steckText').textContent = { aus: 'ausgesteckt', pruefdose: 'steckt in der Prüfsteckdose des Prüfgeräts', netz: 'steckt in der Netzsteckdose' }[z.stecker]
       + '. Zum Umstecken ziehst du den Stecker im Bild an die neue Stelle.';
     anschluss.querySelector('.sondeText').textContent = z.sonde ? 'liegt an: ' + z.sonde.userData.name
-      : (hatMessgeraet ? 'nicht angelegt. Klicke am Gerät auf die Stelle, an die du sie hältst.' : 'Nur mit Messgerät.');
+      : (hatMessgeraet ? 'nicht angelegt. Zum Befestigen klickst du einfach im Bild auf die Stelle am Gerät, an die die Prüfspitze soll.' : 'Nur mit Messgerät.');
     modell.setzeBetrieb(R2.imBetrieb(g, z));
     verk.setze(z, { pgDa: hatMessgeraet, spitze: spitze.visible ? spitze : null });
     bedien?.aktualisiere();

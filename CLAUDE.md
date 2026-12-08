@@ -44,7 +44,7 @@ js/raum2/geraete.js     Prüfhalle: Gerätedaten und 3D-Modelle der Prüflinge
 js/raum2/messung.js     Prüfhalle: Messlogik und Bedienfeld des Prüfgeräts
 js/raum2/protokoll.js   Prüfhalle: Prüfprotokoll mit Druckansicht
 js/raum2/ansicht.js     Prüfhalle: Geräteansicht (drehen, Prüfspitze, Stecker per Drag and Drop, "Wie messe ich?")
-js/raum2/verkabelung.js Prüfhalle: Prüfgerät, Netzsteckdose, Prüfspitze und Kabel (Ansicht und Prüfplatz)
+js/raum2/verkabelung.js Prüfhalle: Prüfgerät, Doppelsteckdose (links Prüfling, rechts Netzkabel des Prüfgeräts), Prüfspitze und Kabel (Ansicht und Prüfplatz)
 js/raum2/zertifikat.js  Prüfhalle: Zertifikat mit Verlauf (Fehlentscheidungen, zurückgegebene Protokolle, rein informativ)
 js/raum2/diagramm.js    Prüfhalle: Ablaufdiagramm DIN VDE 0701/0702 (nach Amprobe, selbst gezeichnet) für Metaplanwände und "Wie messe ich?"
 js/raeume/raum3.js      Lehrkraft

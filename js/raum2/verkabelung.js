@@ -4,7 +4,8 @@ const THREE = window.THREE;
 // Wird in der Geräteansicht und auf dem Prüfplatz in der Halle benutzt.
 //
 // Lage relativ zum Prüfling (Prüfling steht im Ursprung und schaut nach +z):
-//   Prüfgerät liegt rechts vorne, Netzsteckdose steht hinter dem Prüfling.
+//   Prüfgerät liegt rechts vorne, Doppelsteckdose steht hinter dem Prüfling.
+//   Links steckt der Prüfling (bei Netzbetrieb), rechts das Netzkabel des Prüfgeräts.
 const LAGE = {
   pg: new THREE.Vector3(1.05, 0, 0.35),
   dose: new THREE.Vector3(-0.55, 0.45, -0.85),
@@ -37,14 +38,24 @@ function baueMessgeraetLiegend() {
   h.userData.innen = m;
   return h;
 }
-// Netzsteckdose (Aufputz, Öffnung nach +z). userData.dose = Steckpunkt (lokal)
+// Doppelsteckdose (Aufputz, Öffnungen nach +z). userData.dose = Steckpunkt Prüfling, userData.dose2 = Steckpunkt Prüfgerät (lokal)
 function baueNetzdose() {
   const d = new THREE.Group();
-  const k = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.08), mat(0xeeeeee)); d.add(k);
-  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 20), mat(0xf8f8f8)); r.rotation.x = Math.PI / 2; r.position.z = 0.045; d.add(r);
-  const rot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.082), mat(0xb32c22)); rot.position.y = 0.0925; d.add(rot);
+  const k = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.16, 0.08), mat(0xeeeeee)); k.position.x = 0.085; d.add(k);
+  for (const x of [0, 0.17]) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 20), mat(0xf8f8f8)); r.rotation.x = Math.PI / 2; r.position.set(x, 0, 0.045); d.add(r);
+  }
+  const rot = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.025, 0.082), mat(0xb32c22)); rot.position.set(0.085, 0.0925, 0); d.add(rot);
   d.userData.dose = new THREE.Vector3(0, 0, 0.055);
+  d.userData.dose2 = new THREE.Vector3(0.17, 0, 0.055);
   return d;
+}
+// Schukostecker des Prüfgeräts, Steckrichtung -z (Stifte vorne)
+function bauePgStecker() {
+  const s = new THREE.Group();
+  const k = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.07, 16), mat(0x222222)); k.rotation.x = Math.PI / 2; k.position.z = 0.035; s.add(k);
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.05, 10), mat(0x222222)); t.rotation.x = Math.PI / 2; t.position.z = 0.095; s.add(t);
+  return s;
 }
 // Prüfspitze, Spitze im Ursprung, Griff entlang +y
 function baueSpitze() {
@@ -68,8 +79,24 @@ function verkabelung(container, modell, pg, dose) {
   function weg() { teile.forEach(o => { o.parent?.remove(o); o.geometry?.dispose(); }); teile.length = 0; if (info) info.gruppe.visible = true; }
   function setze(z, { pgDa = true, spitze = null } = {}) {
     weg();
-    if (!info) return;
     container.updateMatrixWorld(true);
+    // Netzkabel des Prüfgeräts in die rechte Steckdose
+    if (pgDa && dose.userData.dose2) {
+      const innen = pg.userData.innen || pg;
+      const d2 = dose.localToWorld(dose.userData.dose2.clone());
+      const n2 = new THREE.Vector3(0, 0, 1).transformDirection(dose.matrixWorld);
+      const st = bauePgStecker();
+      container.add(st);
+      st.position.copy(container.worldToLocal(d2.clone()));
+      st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n2);
+      teile.push(st);
+      const ende = d2.clone().addScaledVector(n2, 0.12);
+      const aus = innen.localToWorld(new THREE.Vector3(0.1, 0.23, 0));
+      const ausN = new THREE.Vector3(0, 1, 0).transformDirection(innen.matrixWorld);
+      const mitte = aus.clone().lerp(ende, 0.5); mitte.y = Math.min(aus.y, ende.y) - 0.05;
+      teile.push(kabel(container, [aus, aus.clone().addScaledVector(ausN, 0.1), mitte, ende.clone().addScaledVector(n2, 0.15), ende], 0x222222, 0.012));
+    }
+    if (!info) return;
     let ziel = null;
     if (z.stecker === 'pruefdose' && pgDa) ziel = pg.userData.innen || pg;
     if (z.stecker === 'netz') ziel = dose;
