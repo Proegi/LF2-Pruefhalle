@@ -403,6 +403,16 @@ function baueModell(geraet) {
   return { gruppe: g, setzeBetrieb };
 }
 
+// Prüfplakette (Klebestation, nur für Geräte, die bestehen). bereich: baustelle | werkstatt | buero
+// (Spalte "Prüffrist" in DGUV Vorschrift 3, Tabelle 1 B). geprueft/auffaellig = Fehlerquote im Betriebsbereich;
+// bei unter 2 Prozent darf die Frist verlängert werden, sonst gilt der Richtwert. Regeln in js/raum2/klebestation.js.
+const PLAKETTEN = {
+  mh: { bereich: 'werkstatt', ort: 'Mietlager und Veranstaltungsbetrieb in Hallen', geprueft: 240, auffaellig: 3 },
+  ls: { bereich: 'buero', ort: 'Technikbüro des Veranstaltungshauses', geprueft: 120, auffaellig: 1 },
+  fl: { bereich: 'baustelle', ort: 'Bühnenaufbau im Freien (Montagestelle)', geprueft: 150, auffaellig: 6 },
+};
+for (const g of GERAETE) if (PLAKETTEN[g.id]) g.plakette = PLAKETTEN[g.id];
+
 window.LF2.r2 = window.LF2.r2 || {};
 Object.assign(window.LF2.r2, { GERAETE, baueModell });
 })();

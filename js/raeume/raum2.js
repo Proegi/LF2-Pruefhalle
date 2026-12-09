@@ -40,7 +40,7 @@ function aufbauen(ctx) {
   const statistik = ctx.fortschritt.lesen('r2_statistik', { geraete: {}, gruende: {}, debug: 0 });
   function zaehle(id, feld) {
     const s = statistik.geraete[id] ||= { gruen: 0, rot: 0, protokoll: 0, wiederholung: 0 };
-    s[feld]++; ctx.fortschritt.schreiben('r2_statistik', statistik);
+    s[feld] = (s[feld] || 0) + 1; ctx.fortschritt.schreiben('r2_statistik', statistik);
   }
   const frei = () => !!geraet() && ctx.fortschritt.lesen('r2_frei_' + geraet().id, false);
 
@@ -737,6 +737,95 @@ function aufbauen(ctx) {
       ctx.zeigePanel(el);
     } });
 
+  // ---------- Klebestation (nach dem Pult, vor der Weiche) ----------
+  // Grün und richtig: Das Gerät fährt zur Klebestation. Die SuS legen das Prüfintervall fest
+  // (DGUV Vorschrift 3, Tabelle 1 B), beschriften die Prüfplakette mit dem Edding und kleben sie auf.
+  // Bei falscher Frist kommt Hand 1 und schickt sie zum Nacharbeiten zurück.
+  const KLEBE = { x: -15.2, z: -18.35 };
+  ctx.box(1.8, 0.95, 0.7, 0x8a6a45, KLEBE.x, 0, KLEBE.z);
+  quader(1.9, 0.05, 0.8, 0xb8946a, KLEBE.x, 0.95, KLEBE.z);
+  // Plakettenrolle, Edding und Datumsanzeige auf dem Tisch
+  mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 24), 0xe8801a, KLEBE.x - 0.6, 1.03, KLEBE.z + 0.05);
+  mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 12), 0xd9d9d9, KLEBE.x - 0.6, 1.07, KLEBE.z + 0.05);
+  { const e = quader(0.03, 0.03, 0.16, 0x1a1a1a, KLEBE.x + 0.35, 1.0, KLEBE.z + 0.15); e.rotation.y = 0.5;
+    const k = quader(0.032, 0.032, 0.05, 0xc81e1e, KLEBE.x + 0.35, 1.0, KLEBE.z + 0.15); k.rotation.y = 0.5; k.translateZ(0.07); }
+  quader(0.5, 0.06, 0.06, 0x333333, KLEBE.x + 0.05, 1.0, KLEBE.z - 0.15);
+  const datumCv = document.createElement('canvas'); datumCv.width = 256; datumCv.height = 128;
+  const datumTex = new THREE.CanvasTexture(datumCv); datumTex.colorSpace = THREE.SRGBColorSpace;
+  quader(0.62, 0.34, 0.04, 0x222222, KLEBE.x + 0.05, 1.2, KLEBE.z - 0.2);
+  const datumAnzeige = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.28), new THREE.MeshBasicMaterial({ map: datumTex }));
+  datumAnzeige.position.set(KLEBE.x + 0.05, 1.2, KLEBE.z - 0.178); G.add(datumAnzeige);
+  let datumLetzt = '';
+  function zeichneDatum() {
+    const h = R2.klebe.heute(), t = R2.klebe.datumText(h);
+    const zeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    if (t + zeit === datumLetzt) return; datumLetzt = t + zeit;
+    const x = datumCv.getContext('2d'); x.fillStyle = '#10261a'; x.fillRect(0, 0, 256, 128);
+    x.fillStyle = '#5dff9a'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = 'bold 44px Consolas, monospace'; x.fillText(t, 128, 48); x.font = 'bold 34px Consolas, monospace'; x.fillText(zeit, 128, 96);
+    datumTex.needsUpdate = true;
+  }
+  zeichneDatum();
+  const sKlebe = ctx.schild('Klebestation', '#e8801a', 1.2, 0.26); sKlebe.position.set(KLEBE.x, 1.75, KLEBE.z - 0.45);
+  quader(0.06, 0.7, 0.06, 0x555555, KLEBE.x, 0.95, KLEBE.z - 0.45);
+  let klebeWartet = null;                  // { g, fertig, beschaeftigt } solange ein Gerät an der Klebestation steht
+  // Info oben links beim Prüfling (auch bei geschlossenem Fenster, solange das Gerät wartet)
+  const klebeInfo = document.createElement('div');
+  klebeInfo.style.cssText = 'position:fixed;left:12px;top:56px;width:290px;background:rgba(255,255,255,.93);border-radius:8px;padding:8px 12px;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none;z-index:4';
+  document.body.appendChild(klebeInfo);
+  let klebeInfoFuer = null;
+  ctx.jedesBild(() => {
+    const zeig = !!klebeWartet && !ctx.panelOffen();
+    if (zeig && klebeInfoFuer !== klebeWartet.g.id) { klebeInfo.innerHTML = R2.klebe.infoHtml(klebeWartet.g); klebeInfoFuer = klebeWartet.g.id; }
+    klebeInfo.style.display = zeig ? 'block' : 'none';
+    if (!zeig) klebeInfoFuer = null;
+    zeichneDatum();
+  });
+  async function klebeAblauf(g) {
+    const m = aktuell.modell.gruppe;
+    baender.haupt = true;
+    const sx = m.position.x;
+    await tween((KLEBE.x - sx) / BAND_TEMPO, p => { m.position.x = sx + (KLEBE.x - sx) * p; });
+    baender.haupt = false;
+    melde('Das Gerät wartet an der Klebestation. Beschrifte die Prüfplakette.', 6);
+    await new Promise(fertig => { klebeWartet = { g, fertig, beschaeftigt: false }; });
+    klebeWartet = null;
+  }
+  // Plakette als flache Scheibe auf die Vorderseite des Geräts kleben
+  async function klebeAuf(canvas) {
+    const m = aktuell.modell.gruppe;
+    const kopie = document.createElement('canvas'); kopie.width = kopie.height = 256;
+    kopie.getContext('2d').drawImage(canvas, 0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(kopie); tex.colorSpace = THREE.SRGBColorSpace;
+    const scheibe = new THREE.Mesh(new THREE.CircleGeometry(0.11, 32), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    const box = new THREE.Box3().setFromObject(m), p0 = m.position;
+    const ziel = new THREE.Vector3(0, Math.min(0.45, (box.max.y - box.min.y) * 0.5) + (box.min.y - p0.y), box.max.z - p0.z + 0.01);
+    const start = new THREE.Vector3(KLEBE.x - p0.x - 0.6, 1.2 - p0.y, KLEBE.z - p0.z + 0.2);
+    scheibe.position.copy(start); m.add(scheibe);
+    await tween(0.9, p => { scheibe.position.lerpVectors(start, ziel, glatt(p)); scheibe.position.y += Math.sin(p * Math.PI) * 0.25; });
+  }
+  ctx.interaktion({ x: KLEBE.x, z: KLEBE.z + 1.2, reichweite: 1.7,
+    aktiv: () => !!klebeWartet && !klebeWartet.beschaeftigt,
+    titel: () => 'Prüfplakette beschriften und aufkleben',
+    aktion() {
+      const w = klebeWartet;
+      R2.klebe.oeffne(ctx, w.g, { async beiKleben(res) {
+        w.beschaeftigt = true;
+        ctx.schliessePanel(); ctx.schliesseEbene();
+        if (!res.ok) {
+          zaehle(w.g.id, 'plakette');
+          statistik.plakette = (statistik.plakette || 0) + 1; ctx.fortschritt.schreiben('r2_statistik', statistik);
+          await handErklaert(`<h2>Hand 1</h2><p>Stopp! So kann ich das Gerät nicht eintüten.</p><p>${res.text}</p><p>Arbeite die Plakette bitte noch einmal nach. Die Tabelle aus der DGUV Vorschrift 3 hilft dir dabei.</p>`);
+          w.beschaeftigt = false;
+          return;
+        }
+        await klebeAuf(res.canvas);
+        melde(`Plakette aufgeklebt. Nächste Prüfung: ${String(res.monat).padStart(2, '0')}/${res.jahr}`, 4);
+        await warte(0.6);
+        w.fertig();
+      } });
+    } });
+
   async function druecke(knopf) {
     await tween(0.15, p => { knopf.position.y = 1.09 - 0.05 * p; });
     await tween(0.15, p => { knopf.position.y = 1.04 + 0.05 * p; });
@@ -768,6 +857,7 @@ function aufbauen(ctx) {
     sirene(richtig ? 'gruen' : 'rot', richtig ? 7 : 9);
     aktuell.modell.setzeBetrieb(false);
     await stelleWeiche(besteht);
+    if (besteht && !g.defekt) await klebeAblauf(g);
     if (besteht) await wichtelAblauf(g.defekt); else await katapultAblauf();
     G.remove(aktuell.modell.gruppe); aktuell = null;
     const warWiederholung = wiederholung !== null;
@@ -1052,10 +1142,34 @@ function aufbauen(ctx) {
   });
 
   // Zugriff für Tests in der Browserkonsole
-  R2.test = { entscheide, phase: () => phase, aktuell: () => aktuell, zustaende,
+  R2.test = { entscheide, klebe: () => klebeWartet, klebeAuf, klebeAblauf, phase: () => phase, aktuell: () => aktuell, zustaende,
     ausruesten() { hatMessgeraet = hatKlemmbrett = true; ausruestung(); },
     frei(id) { ctx.fortschritt.schreiben('r2_frei_' + id, true); },
     zeige(i) { const g = R2.GERAETE[i]; R2.ansicht.oeffne(ctx, g, R2.neuerZustand(), { hatMessgeraet: true }); } };
+
+  // ---------- Aufsteller am Eingang: erst die Gemälde ansehen ----------
+  {
+    const AUF = { x: -8.9, z: -5.0 };
+    const c = document.createElement('canvas'); c.width = 512; c.height = 720; const x = c.getContext('2d');
+    x.fillStyle = '#fff6d6'; x.fillRect(0, 0, 512, 720);
+    x.fillStyle = '#004993'; x.fillRect(0, 0, 512, 120);
+    x.fillStyle = '#fff'; x.font = 'bold 60px Segoe UI, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Willkommen', 256, 62);
+    x.fillStyle = '#202020'; x.font = 'bold 50px Segoe UI, Arial';
+    x.fillText('Sieh dir erst', 256, 200); x.fillText('die Gemälde', 256, 262); x.fillText('an der Wand an', 256, 324);
+    x.fillStyle = '#f39100'; x.beginPath();
+    x.moveTo(60, 530); x.lineTo(210, 410); x.lineTo(210, 490); x.lineTo(450, 490); x.lineTo(450, 570); x.lineTo(210, 570); x.lineTo(210, 650); x.closePath(); x.fill();
+    x.strokeStyle = '#8a4f00'; x.lineWidth = 6; x.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    for (const [seite, tilt] of [[1, -0.22], [-1, 0.22]]) {
+      const brett = new THREE.Group(); brett.position.set(AUF.x, 0.5, AUF.z + seite * 0.12); brett.rotation.x = tilt; G.add(brett);
+      const rahmen = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.0, 0.04), mat(0xf2c200)); brett.add(rahmen);
+      if (seite === 1) {
+        const bild = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.9), new THREE.MeshBasicMaterial({ map: tex }));
+        bild.position.z = 0.022; brett.add(bild);
+      }
+    }
+    ctx.sperre(AUF.x - 0.4, AUF.z - 0.3, AUF.x + 0.4, AUF.z + 0.35, 1.1);
+  }
   ausruestung();
   if (index < R2.GERAETE.length) liefereAn(); else phase = 'fertig';
 }

@@ -48,6 +48,7 @@ function html(geraete, statistik) {
       <tr><td>Davon beim ersten Versuch richtig entschieden und protokolliert</td><td class="z">${ohneFehl}</td></tr>
       <tr><td>Entscheidungen, die korrigiert werden mussten</td><td class="z">${summe('gruen') + summe('rot')}</td></tr>
       <tr><td>Protokolle, die neu ausgefüllt werden mussten</td><td class="z">${summe('protokoll')}</td></tr>
+      <tr><td>Prüfplaketten, die an der Klebestation nachgearbeitet werden mussten</td><td class="z">${s.plakette || 0}</td></tr>
       <tr><td>Debug-Knopf im Protokoll benutzt</td><td class="z">${s.debug || 0}</td></tr>
     </table>
     <h3>Gründe für zurückgegebene Protokolle</h3>
