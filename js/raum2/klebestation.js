@@ -7,8 +7,8 @@
 //   Bei einer Fehlerquote unter 2 Prozent darf die Frist verlängert werden, höchstens auf
 //   ein Jahr (Baustellen, Fertigungsstätten, Werkstätten oder ähnliche Bedingungen)
 //   oder zwei Jahre (Büros oder ähnliche Bedingungen).
-// Spielraum: Kürzer als nötig ist nie falsch, sehr viel kürzer aber unsinnig.
-//   Als richtig gilt deshalb jede Frist von der Hälfte des Richtwerts (aufgerundet) bis zum Höchstwert.
+// Spielraum: Richtig ist die zulässige Frist (Höchstwert) oder bis zu 1 Monat kürzer, nie länger.
+//   Deutlich kürzer belastet den Betrieb unnötig, deutlich länger ist nicht zulässig.
 // Je Gerät steht in js/raum2/geraete.js ein Eintrag `plakette` (nur nötig für fehlerfreie Geräte).
 
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -43,7 +43,7 @@ function pruefe(g, monat, jahr, h = heute()) {
     const b = BEREICH[r.bereich];
     return { ok: false, i, text: `Auch bei einer Fehlerquote unter 2 Prozent darf die Prüffrist nicht beliebig verlängert werden. Für ${b.name} nennt die Tabelle höchstens ${r.hoechst === 12 ? 'ein Jahr' : 'zwei Jahre'}. ${eingetragen}` };
   }
-  if (i < r.min) return { ok: false, i, text: `Das ist ein sehr kurzes Intervall. Der Richtwert liegt bei ${monate(r.richt)}. Wähle eine Frist, die zu Einsatzort und Fehlerquote passt. ${eingetragen}` };
+  if (i < r.hoechst - 1) return { ok: false, i, text: `Es wäre nicht schlau, früher zu prüfen als nötig. Jede zusätzliche Prüfung bindet Personal und nimmt das Gerät aus dem Betrieb, das belastet den Betrieb unnötig. Für diesen Einsatzort und diese Fehlerquote darf die Frist ${monate(r.hoechst)} betragen. ${eingetragen}` };
   return { ok: true, i, text: '' };
 }
 

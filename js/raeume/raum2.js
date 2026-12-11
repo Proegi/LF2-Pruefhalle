@@ -5,21 +5,21 @@ const THREE = window.THREE;
 // füllen das Protokoll aus, speichern es als PDF und entscheiden am Pult:
 // grün = besteht (Wichtel packen ins Case), rot = durchgefallen (Katapult durchs Fenster).
 //
-// Grundriss Prüfhalle: x -27..-2.5, z -24..-3 (Norden = -z). Tür zum Flur bei x = -6.
+// Grundriss Prüfhalle: x -27..-2.5, z -19..-3 (Norden = -z). Tür zum Flur bei x = -6.
 // Hinter dem Prüfplatz teilt eine Weiche das Band: geradeaus zum Katapult, links ab zu den Wichteln.
 
 const WEST = -27;                          // Westwand mit Anlieferklappe
 const OST = -2.5;                          // Ostwand (Druckerseite)
-const NORD = -24;                          // Nordwand mit Fenster zum Brennofen
+const NORD = -19;                          // Nordwand mit Fenster zur Müllhalde
 const BAND_Y = 0.9;                       // Oberkante Förderband
 const BAND_TEMPO = 3.5;                   // m/s
-const PRUEFPLATZ = { x: -22, z: -20 };
+const PRUEFPLATZ = { x: -22, z: -15 };
 const BAND_ENDE_X = -9;                   // Ende Hauptband (Richtung Katapult)
 const WEICHE_X = -12;                     // hier zweigt das Band zu den Wichteln ab
-const ZWEIG_ENDE_Z = -21.9;                 // Ende Abzweig (Richtung Wichtel)
-const CASE_POS = { x: -12, z: -23.0 };
+const ZWEIG_ENDE_Z = -16.9;                 // Ende Abzweig (Richtung Wichtel)
+const CASE_POS = { x: -12, z: -18.0 };
 const WICHTELTUER = { x: -12, z: NORD };   // in der Nordwand neben dem Fenster
-const KATAPULT = { x: -7, z: -21.2, y: 1.5 };
+const KATAPULT = { x: -7, z: -16.2, y: 1.5 };
 
 function aufbauen(ctx) {
   const R2 = window.LF2.r2;
@@ -152,12 +152,12 @@ function aufbauen(ctx) {
   sPruef.position.z = PRUEFPLATZ.z - 0.8; sPruef.position.x = PRUEFPLATZ.x + 0.2;
   // Anlieferklappe: Lamellenvorhang
   for (let i = 0; i < 6; i++) {
-    const l = quader(0.02, 1.9, 0.36, 0x6f8fa8, WEST + 0.15, 1.65, -21.0 + i * 0.4, { transparent: true, opacity: 0.55 });
+    const l = quader(0.02, 1.9, 0.36, 0x6f8fa8, WEST + 0.15, 1.65, -16.0 + i * 0.4, { transparent: true, opacity: 0.55 });
     l.userData.lamelle = true;
   }
 
   // ---------- Entscheidungspult ----------
-  const PULT = { x: -18.6, z: -17.8 };
+  const PULT = { x: -18.6, z: -12.8 };
   ctx.box(1.7, 1.0, 0.8, 0x3a3f45, PULT.x, 0, PULT.z);
   quader(1.6, 0.04, 0.7, 0x23272b, PULT.x, 1.02, PULT.z);
   const knopfG = mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.1, 28), 0x16a34a, PULT.x - 0.4, 1.09, PULT.z);
@@ -195,7 +195,7 @@ function aufbauen(ctx) {
   // Fensterrahmen
   for (const [w, h, x, y] of [[4.3, 0.15, -7, 1.8], [4.3, 0.15, -7, 4.3], [0.15, 2.6, -9.05, 3.05], [0.15, 2.6, -4.95, 3.05]])
     quader(w, h, 0.4, 0x8a9099, x, y, NORD);
-  // Rollladen im Fenster: geht nur auf, wenn ein Gerät zum Brennofen fliegt
+  // Rollladen im Fenster: geht nur auf, wenn ein Gerät zur Müllhalde fliegt
   const laden = new THREE.Group(); laden.position.set(K.x, 4.3, NORD); G.add(laden);
   {
     const c = document.createElement('canvas'); c.width = 16; c.height = 64; const x = c.getContext('2d');
@@ -207,27 +207,33 @@ function aufbauen(ctx) {
   quader(4.4, 0.35, 0.3, 0x6d737a, K.x, 4.5, NORD + 0.25);
   const rollladen = (auf, dauer = 0.7) => { const von = laden.scale.y, nach = auf ? 0.03 : 1; return tween(dauer, p => { laden.scale.y = von + (nach - von) * glatt(p); }); };
 
-  // ---------- Brennofen: direkt außen an die Wand gebaut, Öffnung hinter dem Fenster ----------
-  const OFEN = { x: K.x, front: NORD - 0.2 };
+  // ---------- Müllhalde: direkt außen an der Wand, hinter dem Fenster; darüber das Schild "Zur Reparatur" ----------
+  const OFEN = { x: K.x, front: NORD - 0.2 };   // Wurfziel (Name aus der Ofenzeit beibehalten)
   {
-    const ziegel = (() => {
-      const c = document.createElement('canvas'); c.width = 128; c.height = 128; const x = c.getContext('2d');
-      x.fillStyle = '#d9d2c5'; x.fillRect(0, 0, 128, 128);
-      for (let r = 0; r < 8; r++) for (let s = -1; s < 4; s++) { x.fillStyle = ['#9c4a2f', '#a8543a', '#8f412a'][(r + s + 3) % 3]; x.fillRect(s * 40 + (r % 2) * 20 + 2, r * 16 + 2, 36, 12); }
-      const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(3, 3); tx.colorSpace = THREE.SRGBColorSpace; return tx;
-    })();
-    const koerper = new THREE.Mesh(new THREE.BoxGeometry(5.4, 4.9, 2.6), new THREE.MeshLambertMaterial({ map: ziegel }));
-    koerper.position.set(OFEN.x, 2.45, OFEN.front - 1.3); G.add(koerper);
-    var glut = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.7), new THREE.MeshBasicMaterial({ color: 0xff6a10 })); glut.position.set(OFEN.x, 3.05, OFEN.front + 0.01); G.add(glut);
-    const kern = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshBasicMaterial({ color: 0xffd040 })); kern.position.set(OFEN.x, 2.8, OFEN.front + 0.02); G.add(kern);
-    var ofenFlamme = 0;
-    ctx.jedesBild(dt => {
-      const f = Math.sin(performance.now() / 90) * 0.15 + Math.sin(performance.now() / 37) * 0.1;
-      ofenFlamme = Math.max(0, ofenFlamme - dt);
-      kern.scale.set(1 + f * 0.2 + ofenFlamme * 0.8, 1 + f * 0.3 + ofenFlamme, 1);
-      glut.material.color.setHex(ofenFlamme > 0.2 ? 0xffb030 : 0xff6a10);
-    });
-    var ofenFauchen = () => { ofenFlamme = 0.9; };
+    const halde = new THREE.Group(); halde.position.set(OFEN.x, 0, NORD - 2.4); G.add(halde);
+    let zufall = 7; const rnd = () => { zufall = (zufall * 16807) % 2147483647; return zufall / 2147483647; };
+    const farben = [0x2b2b2b, 0x3d3d40, 0x55595e, 0x6b4a2b, 0x7a5230, 0x8a2b22, 0x3a4a5a, 0x1f1f1f];
+    const teil = (geo, farbe, x, y, z, rx, ry, rz) => { const m = new THREE.Mesh(geo, mat(farbe)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); halde.add(m); return m; };
+    // Haufen aus kaputten Kisten, Geräten und Brettern, in der Mitte höher
+    for (let i = 0; i < 46; i++) {
+      const x = (rnd() - 0.5) * 6.2, z = (rnd() - 0.5) * 3.4;
+      const hoehe = Math.max(0.2, 2.1 - Math.hypot(x / 3.1, z / 1.7) * 1.9) * (0.6 + rnd() * 0.5);
+      const w = 0.5 + rnd() * 0.9, h = 0.3 + rnd() * 0.6, d = 0.4 + rnd() * 0.8;
+      teil(new THREE.BoxGeometry(w, h, d), farben[Math.floor(rnd() * farben.length)], x, hoehe + h / 2 - 0.2, z, (rnd() - 0.5) * 0.6, rnd() * 3, (rnd() - 0.5) * 0.6);
+    }
+    // erkennbare Teile: Reifen, Kabeltrommel, Scheinwerfer, verbogene Traverse, Kabelsalat
+    teil(new THREE.TorusGeometry(0.4, 0.16, 8, 16), 0x1a1a1a, -2.4, 0.5, 1.3, 0.3, 0.5, 0);
+    teil(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 16), 0x7a5230, 2.5, 0.9, 1.1, Math.PI / 2, 0.4, 0.2);
+    teil(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 12), 0x222222, 1.0, 2.2, 0.2, 0.9, 0.3, 0.4);
+    teil(new THREE.BoxGeometry(0.5, 0.5, 0.35), 0x333333, 1.0, 2.0, 0.0, 0.9, 0.3, 0.4);
+    teil(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), 0xaab0b8, -1.2, 1.7, 0.4, 0.4, 0, 1.0);
+    teil(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8), 0xaab0b8, 0.2, 1.9, -0.3, 1.2, 0, 0.3);
+    for (let i = 0; i < 4; i++) teil(new THREE.TorusGeometry(0.3 + i * 0.08, 0.025, 6, 16), 0x111111, -0.8 + i * 0.5, 0.15 + i * 0.1, 1.6, Math.PI / 2 + rnd() * 0.3, 0, rnd());
+    // Schild "Zur Reparatur" innen über dem Fenster (das Außenschild entfällt)
+    const sRep3 = ctx.schild('Zur Reparatur', '#1d6b2a', 3.4, 0.34); sRep3.position.set(OFEN.x, 4.83, NORD + 0.43);
+    var muellStoss = 0;
+    ctx.jedesBild(dt => { muellStoss = Math.max(0, muellStoss - dt * 2); halde.scale.set(1 + muellStoss * 0.04, 1 - muellStoss * 0.06, 1 + muellStoss * 0.04); });
+    var ofenFauchen = () => { muellStoss = 1; };   // Gerät landet auf dem Haufen
   }
 
   // ---------- LED-Bande an der Nordwand: geprüfte Geräte ----------
@@ -320,7 +326,7 @@ function aufbauen(ctx) {
   }
 
   // ---------- Terminal für Wiederholungsprüfungen an der Anlieferung ----------
-  const TERMINAL = { x: WEST + 2.4, z: -17.4 };
+  const TERMINAL = { x: WEST + 2.4, z: -12.4 };
   ctx.box(0.9, 1.05, 0.6, 0x3a3f45, TERMINAL.x, 0, TERMINAL.z);
   const bildschirm = quader(0.8, 0.5, 0.06, 0x10243d, TERMINAL.x, 1.3, TERMINAL.z - 0.2, { emissive: 0x0b2a55 }); bildschirm.rotation.x = -0.35;
   const sTerm = ctx.schild('Wiederholungsprüfung', '#004993', 1.6, 0.25); sTerm.position.set(TERMINAL.x, 1.85, TERMINAL.z - 0.25);
@@ -559,8 +565,8 @@ function aufbauen(ctx) {
   {
     const { fluss, erkl } = R2.diagramm.bilder();
     // hinter dem Förderband, groß und leicht zum Prüfplatz gedreht
-    metaplanwand(fluss, -24.2, -22.6, 0.18, 5.0, 4.15, 0.45);
-    metaplanwand(erkl, -16.9, -22.8, -0.15, 4.8, 2.6, 1.2);
+    metaplanwand(fluss, -24.2, -17.6, 0.18, 5.0, 4.15, 0.45);
+    metaplanwand(erkl, -16.9, -17.8, -0.15, 4.8, 2.6, 1.2);
   }
   // Anleitungsgemälde an der Ostwand
   function gemaelde(titel, absaetze, zeichne) {
@@ -741,7 +747,7 @@ function aufbauen(ctx) {
   // Grün und richtig: Das Gerät fährt zur Klebestation. Die SuS legen das Prüfintervall fest
   // (DGUV Vorschrift 3, Tabelle 1 B), beschriften die Prüfplakette mit dem Edding und kleben sie auf.
   // Bei falscher Frist kommt Hand 1 und schickt sie zum Nacharbeiten zurück.
-  const KLEBE = { x: -15.2, z: -18.35 };
+  const KLEBE = { x: -15.2, z: -13.35 };
   ctx.box(1.8, 0.95, 0.7, 0x8a6a45, KLEBE.x, 0, KLEBE.z);
   quader(1.9, 0.05, 0.8, 0xb8946a, KLEBE.x, 0.95, KLEBE.z);
   // Plakettenrolle, Edding und Datumsanzeige auf dem Tisch
@@ -1031,7 +1037,7 @@ function aufbauen(ctx) {
     await tween(2.2, (p, dt) => {
       if (!m.visible) return;
       v.y -= 9.81 * dt; m.position.addScaledVector(v, dt);
-      if (m.position.z < OFEN.front - 0.2) { m.visible = false; ofenFauchen(); return; }
+      if (m.position.z < NORD - 2.2) { m.visible = false; ofenFauchen(); return; }
       m.rotation.x += drall.x * dt; m.rotation.y += drall.y * dt; m.rotation.z += drall.z * dt;
       if (m.position.y < 0) { m.position.y = 0; v.multiplyScalar(0.4); v.y = Math.abs(v.y); }
     });
@@ -1149,7 +1155,7 @@ function aufbauen(ctx) {
 
   // ---------- Aufsteller am Eingang: erst die Gemälde ansehen ----------
   {
-    const AUF = { x: -8.9, z: -5.0 };
+    const AUF = { x: -6, z: -7.0 };
     const c = document.createElement('canvas'); c.width = 512; c.height = 720; const x = c.getContext('2d');
     x.fillStyle = '#fff6d6'; x.fillRect(0, 0, 512, 720);
     x.fillStyle = '#004993'; x.fillRect(0, 0, 512, 120);
@@ -1160,15 +1166,16 @@ function aufbauen(ctx) {
     x.moveTo(60, 530); x.lineTo(210, 410); x.lineTo(210, 490); x.lineTo(450, 490); x.lineTo(450, 570); x.lineTo(210, 570); x.lineTo(210, 650); x.closePath(); x.fill();
     x.strokeStyle = '#8a4f00'; x.lineWidth = 6; x.stroke();
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const aufG = new THREE.Group(); aufG.position.set(AUF.x, 0, AUF.z); aufG.scale.setScalar(2.0); G.add(aufG);   // groß, direkt vor der Tür
     for (const [seite, tilt] of [[1, -0.22], [-1, 0.22]]) {
-      const brett = new THREE.Group(); brett.position.set(AUF.x, 0.5, AUF.z + seite * 0.12); brett.rotation.x = tilt; G.add(brett);
+      const brett = new THREE.Group(); brett.position.set(0, 0.5, seite * 0.12); brett.rotation.x = tilt; aufG.add(brett);
       const rahmen = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.0, 0.04), mat(0xf2c200)); brett.add(rahmen);
       if (seite === 1) {
         const bild = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.9), new THREE.MeshBasicMaterial({ map: tex }));
         bild.position.z = 0.022; brett.add(bild);
       }
     }
-    ctx.sperre(AUF.x - 0.4, AUF.z - 0.3, AUF.x + 0.4, AUF.z + 0.35, 1.1);
+    ctx.sperre(AUF.x - 0.8, AUF.z - 0.5, AUF.x + 0.8, AUF.z + 0.5, 2.2);
   }
   ausruestung();
   if (index < R2.GERAETE.length) liefereAn(); else phase = 'fertig';
