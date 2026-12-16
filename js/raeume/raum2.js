@@ -963,8 +963,8 @@ function aufbauen(ctx) {
         await zeigeBinde('Das Gerät war defekt und ist beim Anheben explodiert.<br><span style="font-size:18px;font-weight:600">Prüfe das Gerät noch einmal. Ein Ersatzgerät mit demselben Fehler kommt gleich.</span>', 7);
         entscheidungsHinweis(g, besteht);
       } else {
-        await zeigeBinde('Das Gerät war in Ordnung. Für die Neuanschaffung bekommst du minus 1000 Aura.<br><span style="font-size:18px;font-weight:600">Prüfe das Gerät noch einmal.</span>', 8);
-        entscheidungsHinweis(g, besteht);
+        // Intaktes Gerät aussortiert: nur diese drei Zeilen, kein weiterer Hinweis (Nutzerwunsch)
+        await zeigeBinde('Das Gerät war in Ordnung<br>-1000 Aura<br>Probiere es noch einmal', 6);
       }
     }
     if (index >= R2.GERAETE.length && wiederholung === null) {

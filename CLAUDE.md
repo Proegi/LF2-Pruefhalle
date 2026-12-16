@@ -52,8 +52,12 @@ js/raum2/diagramm.js    Prüfhalle: Ablaufdiagramm DIN VDE 0701/0702 (nach Ampro
 js/raum2/klebestation.js Prüfhalle: Klebestation, Prüfplakette mit Edding beschriften (Systemdatum, DGUV Vorschrift 3 Tabelle 1 B), Regeln und Fenster
 js/raum2/glossar.js      Prüfhalle: Glossar der Fachbegriffe (Taste G, Buchoptik, Suche, Register, Messungen mit aufklappbarer Durchführung). Neue Fachbegriffe in `EINTRAEGE` ergänzen
 bilder/dguv3_tabelle_1b.png  Ausschnitt aus der DGUV Vorschrift 3 (Tabelle 1 B), wird an der Klebestation aufgeklappt
-js/raeume/raum3.js      Lehrkraft
+js/raeume/raum3.js      Raum 3 "Versuchsbühne": Aufbau, Modelle, Versuche, Aufgabenfenster (Lehrkraft)
+js/raum3/stationen.js   Raum 3: Texte, Felder und Lösungen der Stationen
+js/raum3/diagramm.js    Raum 3: Zeit-Strom-Bereiche (vereinfacht nach DIN IEC/TS 60479-1, selbst gezeichnet)
 ```
+
+Raum 3 (Versuchsbühne): Gesperrte Geräte werden trotzdem eingesetzt. Sechs Stationen (Stufenlinse mit unterbrochenem Schutzleiter, Nebelmaschine an korrodierter Kabeltrommel, Lautsprecher SK II im Regen, PAR-Scheinwerfer SK I mit Isolationsfehler, Moving Heads mit zu hohem Schutzleiterstrom, Lichtpult mit zu hohem Berührungsstrom). Am Pult vorn links (E) sagen die SuS in Teil 1 voraus, was passiert (Rechnen, Bereich im Zeit-Strom-Diagramm, Abschalten ja/nein). Erst nach richtigem Prüfen startet der Versuch, der zeigt, wie es in der Realität ausgeht. Teil 2 ändert eine Bedingung (Schutzleiter intakt, FI dazu, Regen, zweiter Fehler) und endet mit einem Freitext. Zahlen wie in `DGUV v3/DIN_0701_0702_Gefahren.html` (230 V, 1 kΩ, 10 s). Spielstand je Station unter `lf2spiel_r3_<id>`, Raum erledigt, wenn alle Stationen beide Versuche gesehen haben. Konsole: `LF2.r3.test.loesen(id)`, `LF2.r3.test.versuch(id, teil)`.
 
 Grundriss (Meter, Draufsicht, Norden oben, z wird nach Süden größer):
 
