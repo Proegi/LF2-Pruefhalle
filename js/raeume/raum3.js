@@ -1,6 +1,8 @@
 (() => {
 const THREE = window.THREE;
-// Raum 3: Versuchsbühne. Station vorn links: Schutzleiterwiderstand (Fenster mit den Aufgaben: js/raum3/schutzleiter.js).
+// Raum 3: Versuchsbühne. Hier stehen die gemeinsamen Bausteine (Rolltor, Wichtel, Startknopf, Podest, Auftrag) und die
+// Station vorn links: Schutzleiterwiderstand (Fenster mit den Aufgaben: js/raum3/schutzleiter.js).
+// Rechts daneben: Isolationswiderstand (Szene js/raum3/brand.js, Fenster js/raum3/isolation.js).
 // Jede Station startet mit einem Knopf: Das Rolltor zur Müllhalde der Prüfhalle geht auf, zwei Veranstaltungswichtel bringen
 // ein ausgesondertes Gerät an die Station (bringe). Hier einen Scheinwerfer mit Körperschluss und korrodiertem Schutzleiter.
 // Er steht auf einem Case mit Gummifüßen.
@@ -64,13 +66,59 @@ function aufbauen(ctx) {
     return (aus) => { rcd.rotation.x = aus ? Math.PI * 0.85 : 0; };
   }
 
+  // Case mit Gummifüßen, Oberkante bei y = 0.85
+  function kiste(x, z) {
+    for (const dx of [-0.5, 0.5]) for (const dz of [-0.28, 0.28]) zyl(0.07, 0.08, 0.1, 0x111111, x + dx, 0.05, z + dz);
+    ctx.box(1.2, 0.75, 0.75, 0x23262b, x, 0.1, z);
+    for (const y of [0.1, 0.62, 0.81]) teil(1.23, 0.04, 0.78, 0xb9bdc2, x, y, z);
+    for (const dx of [-0.6, 0.6]) for (const dz of [-0.375, 0.375]) teil(0.05, 0.75, 0.05, 0xb9bdc2, x + dx, 0.1, z + dz);
+    for (const dx of [-0.3, 0.3]) teil(0.13, 0.13, 0.02, 0x8a8f96, x + dx, 0.57, z + 0.39);
+  }
+  // Schwebender Auftrag, setze('') blendet ihn aus
+  let zeit = 0;
+  ctx.jedesBild(dt => { zeit += dt; });
+  function auftrag(text, x, y, z) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 176; const g = c.getContext('2d');
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); s.scale.set(2.9, 0.5, 1); s.renderOrder = 10; s.position.set(x, y, z); G.add(s);
+    ctx.jedesBild(() => { s.position.y = y + Math.sin(zeit * 2) * 0.07; });
+    const setze = (neu) => {
+      s.visible = !!neu; if (!neu) return;
+      g.clearRect(0, 0, 1024, 176); g.fillStyle = '#004993'; g.beginPath(); g.roundRect(8, 8, 1008, 140, 36); g.fill();
+      g.beginPath(); g.moveTo(482, 146); g.lineTo(542, 146); g.lineTo(512, 174); g.fill();
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let gr = 62; do g.font = `bold ${gr--}px "Segoe UI", Arial`; while (g.measureText(neu).width > 960);
+      g.fillText(neu, 512, 80); t.needsUpdate = true;
+    };
+    setze(text);
+    return { setze };
+  }
+  // Podest mit Klemmbrett, fährt nach dem ersten Unfall aus dem Boden
+  function podest(ort, aktiv, aktion) {
+    const g = gruppe(ort.x, 0, ort.z); g.visible = false;
+    teil(0.6, 1.0, 0.4, 0x6b4a2b, 0, 0, 0, g);
+    teil(0.7, 0.04, 0.5, 0x8a6236, 0, 1.0, 0, g).rotation.x = 0.3;
+    teil(0.4, 0.01, 0.32, 0xffffff, 0, 1.04, 0.02, g).rotation.x = 0.3;
+    ctx.interaktion({ x: ort.x, z: ort.z + 0.55, titel: 'Versuch auswerten oder neu starten', reichweite: 1.6, aktiv: () => g.visible && aktiv(), aktion });
+    return { zeige(dauer) {
+      if (g.visible) return;
+      g.visible = true;
+      ctx.sperre(ort.x - 0.3, ort.z - 0.2, ort.x + 0.3, ort.z + 0.2, 1.04);
+      tween(dauer, p => { g.position.y = -1.3 * (1 - p) ** 2; });
+    } };
+  }
+  // Startknopf einer Station, blinkt solange er etwas bewirkt
+  function knopf(ort, aktiv, aktion) {
+    ctx.box(0.5, 0.85, 0.5, 0x3a4048, ort.x, 0, ort.z);
+    zyl(0.21, 0.21, 0.06, 0xf2c200, ort.x, 0.88, ort.z);
+    const taster = zyl(0.15, 0.15, 0.12, 0x2ea043, ort.x, 0.95, ort.z, G, 24, { emissive: 0x2ea043 });
+    ctx.jedesBild(() => { taster.material.emissiveIntensity = aktiv() ? 0.5 + Math.sin(zeit * 5) * 0.5 : 0; });
+    ctx.interaktion({ x: ort.x, z: ort.z, titel: 'Station starten', reichweite: 1.6, aktiv, aktion: () => { tween(0.3, p => { taster.position.y = 0.95 - Math.sin(p * Math.PI) * 0.06; }); aktion(); } });
+  }
+
   // ---------- Bühnenfläche, Case, Scheinwerfer ----------
   teil(9, 0.02, 8.4, 0x3b3b40, ox, 0, oz + 0.4);
-  for (const dx of [-0.5, 0.5]) for (const dz of [-0.28, 0.28]) zyl(0.07, 0.08, 0.1, 0x111111, ox + dx, 0.05, oz + dz);
-  ctx.box(1.2, 0.75, 0.75, 0x23262b, ox, 0.1, oz);
-  for (const y of [0.1, 0.62, 0.81]) teil(1.23, 0.04, 0.78, 0xb9bdc2, ox, y, oz);
-  for (const dx of [-0.6, 0.6]) for (const dz of [-0.375, 0.375]) teil(0.05, 0.75, 0.05, 0xb9bdc2, ox + dx, 0.1, oz + dz);
-  for (const dx of [-0.3, 0.3]) teil(0.13, 0.13, 0.02, 0x8a8f96, ox + dx, 0.57, oz + 0.39);
+  kiste(ox, oz);
 
   const lampe = gruppe(ox, 0.85, oz);
   teil(0.5, 0.04, 0.3, 0x333333, 0, 0, 0, lampe);
@@ -90,36 +138,7 @@ function aufbauen(ctx) {
   const rcdAus = verteiler(vx, vz);
   const leitung = kabel([[vx, 0.95, vz + 0.1], [vx + 0.2, 0.04, vz + 0.4], [ox - 0.85, 0.04, oz - 0.1], [ox - 0.68, 0.95, oz], [ox - 0.2, 1.3, oz + 0.15]]);
 
-  // Schwebender Auftrag über dem Scheinwerfer
-  const auftrag = (() => {
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 176; const x = c.getContext('2d');
-    x.fillStyle = '#004993'; x.beginPath(); x.roundRect(8, 8, 1008, 140, 36); x.fill();
-    x.beginPath(); x.moveTo(482, 146); x.lineTo(542, 146); x.lineTo(512, 174); x.fill();
-    x.fillStyle = '#fff'; x.font = 'bold 62px "Segoe UI", Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('Leuchte den Scheinwerfer ein', 512, 80);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); s.scale.set(2.9, 0.5, 1); s.position.set(ox, 2.6, oz); G.add(s);
-    return s;
-  })();
-  let zeit = 0;
-  ctx.jedesBild(dt => { zeit += dt; auftrag.position.y = 2.6 + Math.sin(zeit * 2) * 0.07; });
-
-  // Podest mit Klemmbrett, fährt nach dem ersten Einleuchten aus dem Boden
-  const podest = gruppe(PODEST.x, 0, PODEST.z); podest.visible = false;
-  teil(0.6, 1.0, 0.4, 0x6b4a2b, 0, 0, 0, podest);
-  teil(0.7, 0.04, 0.5, 0x8a6236, 0, 1.0, 0, podest).rotation.x = 0.3;
-  teil(0.4, 0.01, 0.32, 0xffffff, 0, 1.04, 0.02, podest).rotation.x = 0.3;
-  function zeigePodest(dauer) {
-    if (podest.visible) return;
-    podest.visible = true;
-    ctx.sperre(PODEST.x - 0.3, PODEST.z - 0.2, PODEST.x + 0.3, PODEST.z + 0.2, 1.04);
-    tween(dauer, p => { podest.position.y = -1.3 * (1 - p) ** 2; });
-  }
-
-  // Startknopf der Station
-  ctx.box(0.5, 0.85, 0.5, 0x3a4048, KNOPF.x, 0, KNOPF.z);
-  zyl(0.21, 0.21, 0.06, 0xf2c200, KNOPF.x, 0.88, KNOPF.z);
-  const taster = zyl(0.15, 0.15, 0.12, 0x2ea043, KNOPF.x, 0.95, KNOPF.z, G, 24, { emissive: 0x2ea043 });
+  const schild = auftrag('', ox, 2.6, oz);
 
   // ---------- Rolltor zur Müllhalde ----------
   const tor = gruppe(0, TOR.h, TOR.z);
@@ -144,10 +163,22 @@ function aufbauen(ctx) {
   }
   const rolltor = (auf, dauer = 1.2) => { const von = tor.scale.y, nach = auf ? 0.03 : 1; return tween(dauer, p => { tor.scale.y = von + (nach - von) * p * p * (3 - 2 * p); }); };
 
-  // Zwei Wichtel tragen ein Gerät (THREE.Group) von der Müllhalde zum Ziel { x, y, z } und stellen es von hinten (-z) ab
-  async function bringe(geraet, ziel) {
+  // Je zwei Wichtel tragen ein Gerät (THREE.Group) von der Müllhalde zum Ziel { x, y, z } und stellen es von hinten (-z) ab.
+  // liste = [[geraet, ziel], ...]. Fertig, wenn alle Geräte stehen, der Rückweg läuft nebenher weiter.
+  let torFrei = Promise.resolve();         // eine zweite Lieferung wartet, bis das Tor wieder zu ist
+  async function bringe(liste) {
+    const vorher = torFrei; let frei; torFrei = new Promise(ok => { frei = ok; });
+    liste.forEach(([g]) => { g.visible = false; });
+    await vorher;
+    await rolltor(true);
+    const lieferungen = liste.map((l, i) => trage(...l, i));
+    Promise.all(lieferungen.map(async l => (await l).zurueck)).then(() => rolltor(false)).then(frei);
+    await Promise.all(lieferungen);
+  }
+  async function trage(geraet, ziel, nr) {
     const { baueWichtel, laufAnim, stehAnim } = window.LF2.r2.wichtelbau;
-    const paar = ['Hand 3', 'Hand 4'].map(n => { const w = baueWichtel(n); w.userData.schild.visible = true; G.add(w); return w; });
+    await warte(nr * 1.3 + 0.01);
+    const paar = [3, 4].map(n => { const w = baueWichtel('Hand ' + (n + nr * 2)); w.userData.schild.visible = true; G.add(w); return w; });
     let traegt = true;
     const gehe = (von, nach, tempo) => {
       const dx = nach.x - von.x, dz = nach.z - von.z, richtung = Math.atan2(dx, dz);
@@ -163,37 +194,32 @@ function aufbauen(ctx) {
     };
     const draussen = { x: -3.2, z: TOR.z - 0.6 }, schwelle = { x: 1.2, z: TOR.z }, hinter = { x: ziel.x, z: ziel.z - 0.95 };
     geraet.position.set(draussen.x, 0.72, draussen.z); geraet.visible = true;
-    paar.forEach((w, i) => { w.position.set(draussen.x + (i ? 0.55 : -0.55), 0, draussen.z); w.rotation.y = Math.PI / 2; });
-    await rolltor(true);
     await gehe(draussen, schwelle, 2.6);
-    await gehe(schwelle, hinter, 2.6);
+    // weiter entfernte Stationen: schneller, damit niemand lange wartet
+    await gehe(schwelle, hinter, Math.max(2.6, Math.hypot(hinter.x - 1.2, hinter.z - TOR.z) / 4));
     const a = geraet.position.clone();
     await tween(0.6, p => { geraet.position.set(a.x + (ziel.x - a.x) * p, a.y + (ziel.y - a.y) * p + Math.sin(p * Math.PI) * 0.3, a.z + (ziel.z - a.z) * p); });
     traegt = false; paar.forEach(stehAnim);
-    // Rückweg läuft nebenher weiter
-    (async () => {
-      await gehe(hinter, schwelle, 3.4); await gehe(schwelle, draussen, 3.4);
-      await rolltor(false); paar.forEach(w => G.remove(w));
-    })();
+    const zurueck = (async () => { await gehe(hinter, schwelle, 5); await gehe(schwelle, draussen, 3.4); paar.forEach(w => G.remove(w)); })();
+    return { zurueck };
   }
 
   // ---------- Zustand ----------
   let da = false, unter = false, laeuft = false;       // da = Gerät steht an der Station, unter = Versuch läuft, Scheinwerfer an
   function stelleAuf(an) {
     unter = an;
-    rcdAus(!an); strahl.visible = an; auftrag.visible = an;
+    rcdAus(!an); strahl.visible = an; schild.setze(an ? 'Leuchte den Scheinwerfer ein' : '');
     linse.material.emissive.set(an ? 0xffe08a : 0); linse.material.color.set(an ? 0xfff0b0 : 0x6f6a58);
   }
-  { const s = R3.schutzleiter.stand(); da = s.unfall; if (s.war) zeigePodest(0.01); }
+  const pult = podest(PODEST, () => !laeuft, () => oeffne());
+  { const s = R3.schutzleiter.stand(); da = s.unfall; if (s.war) pult.zeige(0.01); }
   stelleAuf(false); lampe.visible = leitung.visible = da;
-  ctx.jedesBild(() => { taster.material.emissiveIntensity = da || laeuft ? 0 : 0.5 + Math.sin(zeit * 5) * 0.5; });
 
   async function starte() {
     if (da || laeuft) return;
     laeuft = true;
-    tween(0.3, p => { taster.position.y = 0.95 - Math.sin(p * Math.PI) * 0.06; });
     window.LF2.spiel.kamera(0.71, 0.3, 6);              // Blick zum Rolltor
-    await bringe(lampe, { x: ox, y: 0.85, z: oz });
+    await bringe([[lampe, { x: ox, y: 0.85, z: oz }]]);
     leitung.visible = true;
     await warte(1.3);
     da = true; laeuft = false; stelleAuf(true);
@@ -262,7 +288,7 @@ function aufbauen(ctx) {
     await tween(0.55, p => { h.fall = p * p; h.arm = 1 - p; });
     const sterneWeg = sterne(new THREE.Vector3(ox, 0.95, oz + 3.0));
     await warte(2.4);
-    R3.schutzleiter.unfall(); zeigePodest(0.9);
+    R3.schutzleiter.unfall(); pult.zeige(0.9);
     laeuft = false;
     ctx.steuerung(true);                   // das Fenster hält das Spiel an, Q und G sollen darin gehen
     oeffne(() => {
@@ -275,11 +301,12 @@ function aufbauen(ctx) {
     R3.schutzleiter.oeffne(ctx, { beimSchliessen, neustart: () => { if (da) stelleAuf(true); else starte(); } });
   }
 
-  ctx.interaktion({ x: KNOPF.x, z: KNOPF.z, titel: 'Station starten', reichweite: 1.6, aktiv: () => !da && !laeuft, aktion: starte });
+  knopf(KNOPF, () => !da && !laeuft, starte);
   ctx.interaktion({ x: ox, z: oz + 0.9, titel: 'einleuchten', hinweis: 'Drücke E zum Einleuchten', reichweite: 1.9, aktiv: () => unter && !laeuft, aktion: einleuchten });
-  ctx.interaktion({ x: PODEST.x, z: PODEST.z + 0.55, titel: 'Versuch auswerten oder neu starten', reichweite: 1.6, aktiv: () => !laeuft && podest.visible, aktion: () => oeffne() });
 
-  R3.test = { ORT, PODEST, KNOPF, starte, einleuchten, oeffne };
+  // ---------- Weitere Stationen ----------
+  const werkzeug = { teil, zyl, gruppe, tween, warte, laufend, kabel, verteiler, kiste, auftrag, podest, knopf, bringe };
+  R3.test = { ORT, PODEST, KNOPF, starte, einleuchten, oeffne, brand: R3.brand.aufbauen(ctx, werkzeug) };
 }
 
 window.LF2.raeume.raum3 = { aufbauen };
