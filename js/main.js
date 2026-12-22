@@ -196,9 +196,9 @@ function erstelleCtx(raum) {
       return s;
     },
     // Unsichtbarer Interaktionspunkt (für eigene Modelle). titel darf eine Funktion sein,
-    // aktiv() kann den Punkt zeitweise abschalten.
-    interaktion({ x, z, titel, aktion, reichweite, aktiv }) {
-      const s = { x, z, titel, aktion, reichweite, aktiv };
+    // aktiv() kann den Punkt zeitweise abschalten, hinweis ersetzt den Text "E: titel".
+    interaktion({ x, z, titel, aktion, reichweite, aktiv, hinweis }) {
+      const s = { x, z, titel, aktion, reichweite, aktiv, hinweis };
       stationen.push(s);
       return s;
     },
@@ -306,7 +306,7 @@ function schritt(dt) {
   for (const f of jedesBildListe) f(dt);
   for (const s of stationen) { if (!s.wuerfel) continue; s.wuerfel.rotation.y += dt; s.wuerfel.position.y = 1.6 + Math.sin(performance.now() / 400 + s.x) * 0.08; }
   const s = naechsteStation();
-  if (s && !panelOffen && !ebeneOffen) { hinweis.textContent = 'E: ' + (typeof s.titel === 'function' ? s.titel() : s.titel); hinweis.style.display = 'block'; }
+  if (s && !panelOffen && !ebeneOffen) { hinweis.textContent = s.hinweis || 'E: ' + (typeof s.titel === 'function' ? s.titel() : s.titel); hinweis.style.display = 'block'; }
   else hinweis.style.display = 'none';
 
   ortAnzeige.textContent = ortVon(spieler.x, spieler.z).name;

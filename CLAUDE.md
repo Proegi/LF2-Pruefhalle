@@ -53,11 +53,10 @@ js/raum2/klebestation.js Prüfhalle: Klebestation, Prüfplakette mit Edding besc
 js/raum2/glossar.js      Prüfhalle: Glossar der Fachbegriffe (Taste G, Buchoptik, Suche, Register, Messungen mit aufklappbarer Durchführung). Neue Fachbegriffe in `EINTRAEGE` ergänzen
 bilder/dguv3_tabelle_1b.png  Ausschnitt aus der DGUV Vorschrift 3 (Tabelle 1 B), wird an der Klebestation aufgeklappt
 js/raeume/raum3.js      Raum 3 "Versuchsbühne": Aufbau, Modelle, Versuche, Aufgabenfenster (Lehrkraft)
-js/raum3/stationen.js   Raum 3: Texte, Felder und Lösungen der Stationen
-js/raum3/diagramm.js    Raum 3: Zeit-Strom-Bereiche (vereinfacht nach DIN IEC/TS 60479-1, selbst gezeichnet)
+js/raum3/schutzleiter.js Raum 3: Aufgabenfenster der Station Schutzleiterwiderstand (Lückentext, Schema, Grenzwert, Zähler)
 ```
 
-Raum 3 (Versuchsbühne): Gesperrte Geräte werden trotzdem eingesetzt. Sechs Stationen (Stufenlinse mit unterbrochenem Schutzleiter, Nebelmaschine an korrodierter Kabeltrommel, Lautsprecher SK II im Regen, PAR-Scheinwerfer SK I mit Isolationsfehler, Moving Heads mit zu hohem Schutzleiterstrom, Lichtpult mit zu hohem Berührungsstrom). Am Pult vorn links (E) sagen die SuS in Teil 1 voraus, was passiert (Rechnen, Bereich im Zeit-Strom-Diagramm, Abschalten ja/nein). Erst nach richtigem Prüfen startet der Versuch, der zeigt, wie es in der Realität ausgeht. Teil 2 ändert eine Bedingung (Schutzleiter intakt, FI dazu, Regen, zweiter Fehler) und endet mit einem Freitext. Zahlen wie in `DGUV v3/DIN_0701_0702_Gefahren.html` (230 V, 1 kΩ, 10 s). Spielstand je Station unter `lf2spiel_r3_<id>`, Raum erledigt, wenn alle Stationen beide Versuche gesehen haben. Konsole: `LF2.r3.test.loesen(id)`, `LF2.r3.test.versuch(id, teil)`.
+Raum 3 (Versuchsbühne): Die SuS erleben, welche Folgen ein Messfehler hat. Die früheren sechs Stationen sind auf Wunsch der Lehrkraft entfernt, die Stationen entstehen einzeln neu. Bisher gibt es vorn links die Station Schutzleiterwiderstand: Ein Scheinwerfer mit unerkanntem Körperschluss und unterbrochenem Schutzleiter steht auf einem Case mit Gummifüßen, darüber schwebt der Auftrag "Leuchte den Scheinwerfer ein". Bei E fasst die Figur Gehäuse und geerdete Traverse an, bekommt einen Stromschlag, der RCD löst aus, das Licht geht aus. Danach öffnet sich das Fenster aus `js/raum3/schutzleiter.js` mit Lückentext (Dropdowns, Kopieren gesperrt), Schema (intakter und defekter Schutzleiter, beschriften per Dropdown, Zahlenwerte erst nach der Lösung) und Grenzwert-Rechnung. Der Grenzwert wird den SuS dort nicht genannt, sie lesen ihn aus dem Ablaufdiagramm ab. Am Podest geht es jederzeit weiter, dort lässt sich der Versuch auch neu starten. Spielstand: `lf2spiel_r3_schutzleiter`. Für ein späteres Zertifikat zählt `lf2spiel_r3_statistik` je Station Stromschläge und Prüfversuche je Seite, angezeigt wird das noch nirgends. `erledigt('raum3')` wird erst gesetzt, wenn alle Stationen gebaut sind. Konsole: `LF2.r3.test.einleuchten()`, `LF2.r3.schutzleiter.loesen(seite)` mit Seite 0 bis 2.
 
 Grundriss (Meter, Draufsicht, Norden oben, z wird nach Süden größer):
 
@@ -88,7 +87,7 @@ Jede Raumdatei registriert sich mit `window.LF2.raeume.<raumId> = { aufbauen };`
 - `ctx.zeigePanel(htmlOderElement, beimSchliessen)` / `ctx.schliessePanel()`: Aufgabenfenster (Steuerung ist währenddessen gesperrt)
 - `ctx.fortschritt`: `lesen(k)`, `schreiben(k, v)`, `istErledigt(raumId)`, `erledigt(raumId)` (zählt im HUD)
 - `ctx.gruppe`: `THREE.Group` des Raums, `ctx.THREE`: three.js
-- `ctx.interaktion({ x, z, titel, aktion, reichweite, aktiv })`: unsichtbarer Interaktionspunkt für eigene Modelle (`titel` darf eine Funktion sein, `aktiv()` schaltet ihn zeitweise ab)
+- `ctx.interaktion({ x, z, titel, aktion, reichweite, aktiv, hinweis })`: unsichtbarer Interaktionspunkt für eigene Modelle (`titel` darf eine Funktion sein, `aktiv()` schaltet ihn zeitweise ab, `hinweis` ersetzt den Text "E: titel")
 - `ctx.sperre(x1, z1, x2, z2)`: unsichtbare Wand für die Spielfigur
 - `ctx.taste(code, f)`: eigene Taste (z. B. `'KeyQ'`), `ctx.jedesBild(f(dt))`: Animation pro Bild
 - `ctx.spieler` (Position), `ctx.haende.links/rechts` (Arme der Figur, `userData.halten` hält den Arm fest), `ctx.ortVon(x, z)`, `ctx.panelOffen()`
