@@ -2,7 +2,7 @@
 const THREE = window.THREE;
 // Raum 3: Versuchsbühne. Station vorn links: Schutzleiterwiderstand (Fenster mit den Aufgaben: js/raum3/schutzleiter.js).
 // Der Scheinwerfer steht auf einem Case mit Gummifüßen, hat einen Körperschluss und einen unterbrochenen Schutzleiter.
-// Beim Einleuchten berührt die Figur Gehäuse und geerdete Traverse: Stromschlag, RCD löst aus, Licht aus, Aufgabenfenster.
+// Beim Einleuchten fließt der Strom vom Gehäuse durch die Figur über den Hallenboden zur Erde: Stromschlag, RCD löst aus, Licht aus, Aufgabenfenster.
 //
 // Grundriss Raum 3: x 0..36, z -31..-3, Tür zum Flur bei x = 6.
 
@@ -47,15 +47,6 @@ function aufbauen(ctx) {
       m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); G.add(m);
     }
   }
-  function turm(x, z, h) {
-    teil(0.9, 0.05, 0.9, 0x555555, x, 0, z);
-    const S = 0xc9ccd0;
-    for (const dx of [-0.13, 0.13]) for (const dz of [-0.13, 0.13]) teil(0.045, h, 0.045, S, x + dx, 0, z + dz);
-    for (let y = 0.3; y < h; y += 0.45) {
-      for (const d of [-0.13, 0.13]) { teil(0.3, 0.025, 0.025, S, x, y, z + d); teil(0.025, 0.025, 0.3, S, x + d, y, z); }
-    }
-    ctx.sperre(x - 0.45, z - 0.45, x + 0.45, z + 0.45);
-  }
   // Stromverteiler auf Ständer mit Leitungsschutzschalter (schwarzer Hebel) und RCD (blauer Hebel, gelbe Prüftaste)
   function verteiler(x, z) {
     ctx.box(0.12, 0.9, 0.12, 0x555555, x, 0, z);
@@ -67,12 +58,8 @@ function aufbauen(ctx) {
     return (aus) => { rcd.rotation.x = aus ? Math.PI * 0.85 : 0; };
   }
 
-  // ---------- Bühnenfläche, Traverse, Case, Scheinwerfer ----------
+  // ---------- Bühnenfläche, Case, Scheinwerfer ----------
   teil(9, 0.02, 8.4, 0x3b3b40, ox, 0, oz + 0.4);
-  const tx = ox + 1.4, tz = oz + 1.0;
-  turm(tx, tz, 3.4);
-  kabel([[tx + 0.15, 0.25, tz - 0.15], [tx + 0.5, 0.04, tz - 0.6], [ox + 4.2, 0.04, oz - 2.5]], 0x3fae49, 0.04);   // Erdung der Traverse
-
   for (const dx of [-0.5, 0.5]) for (const dz of [-0.28, 0.28]) zyl(0.07, 0.08, 0.1, 0x111111, ox + dx, 0.05, oz + dz);
   ctx.box(1.2, 0.75, 0.75, 0x23262b, ox, 0.1, oz);
   for (const y of [0.1, 0.62, 0.81]) teil(1.23, 0.04, 0.78, 0xb9bdc2, ox, y, oz);
@@ -177,14 +164,14 @@ function aufbauen(ctx) {
       figur.position.y += h.fall * 0.22 + Math.sin(h.fall * Math.PI) * 0.35;
       figur.rotation.x = -Math.PI / 2 * h.fall; figur.rotation.z = r() * 1.5;
       rechts.userData.halten = -Math.PI / 2 * h.arm;
-      links.userData.halten = 0; links.rotation.z = -1.45 * h.arm;
+      links.userData.halten = -Math.PI / 2 * h.arm;
     };
     laufend.add(haltung);
     await tween(0.6, p => { h.arm = p; });
-    const stopp = funken(new THREE.Vector3(ox + 0.3, 1.45, oz + 0.3));
+    const weg = [funken(new THREE.Vector3(ox + 0.3, 1.45, oz + 0.3)), funken(new THREE.Vector3(ox, 0.1, oz + 1.0))];
     h.zittern = 0.12; brummen(0.45);
     await warte(0.45);
-    stelleAuf(false); stopp(); h.zittern = 0;
+    stelleAuf(false); weg.forEach(f => f()); h.zittern = 0;
     await tween(0.55, p => { h.fall = p * p; h.arm = 1 - p; });
     const sterneWeg = sterne(new THREE.Vector3(ox, 0.95, oz + 3.0));
     await warte(2.4);
@@ -193,7 +180,7 @@ function aufbauen(ctx) {
     ctx.steuerung(true);                   // das Fenster hält das Spiel an, Q und G sollen darin gehen
     oeffne(() => {
       sterneWeg(); laufend.delete(haltung);
-      figur.rotation.x = figur.rotation.z = 0; links.rotation.z = 0;
+      figur.rotation.x = figur.rotation.z = 0;
       [links.userData.halten, rechts.userData.halten] = alt;
     });
   }
