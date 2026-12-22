@@ -472,6 +472,7 @@ function aufbauen(ctx) {
     w.userData.armL.rotation.x = -s; w.userData.armR.rotation.x = s;
   }
   function stehAnim(w) { for (const k of ['beinL', 'beinR', 'armL', 'armR']) w.userData[k].rotation.x = 0; }
+  R2.wichtelbau = { baueWichtel, laufAnim, stehAnim };   // Raum 3 holt damit seine Geräte von der Müllhalde
   // Wichtel laufen zu Zielpunkten (gleichzeitig)
   function wichtelGehen(ziele, tempo = 1.6) {
     const starts = wichtel.map(w => w.position.clone());

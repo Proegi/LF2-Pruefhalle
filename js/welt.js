@@ -24,6 +24,7 @@ const OEFFNUNGEN = {
   '-27,-19,-2.5,-19':  [{ m: -7, b: 4, u: 1.8, o: 4.3 },                        // Fenster Prüfhalle (Katapult)
                      { m: -12, b: 1.6, u: 0, o: 1.4, sperre: true }],         // Wichteltür
   '-27,-19,-27,-3': [{ m: -15, b: 2.4, u: 0.6, o: 2.6 }],                     // Anlieferklappe Förderband
+  '0,-31,0,-3': [{ m: -23, b: 5, u: 0, o: 3.2, sperre: true }],                // Rolltor Raum 3 zur Müllhalde der Prüfhalle
 };
 
 function wand(welt, x1, z1, x2, z2, tueren = [], farbe = 0xf2f2f2) {

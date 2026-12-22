@@ -1,13 +1,17 @@
 (() => {
 const THREE = window.THREE;
 // Raum 3: Versuchsbühne. Station vorn links: Schutzleiterwiderstand (Fenster mit den Aufgaben: js/raum3/schutzleiter.js).
-// Der Scheinwerfer steht auf einem Case mit Gummifüßen, hat einen Körperschluss und einen unterbrochenen Schutzleiter.
+// Jede Station startet mit einem Knopf: Das Rolltor zur Müllhalde der Prüfhalle geht auf, zwei Veranstaltungswichtel bringen
+// ein ausgesondertes Gerät an die Station (bringe). Hier einen Scheinwerfer mit Körperschluss und korrodiertem Schutzleiter.
+// Er steht auf einem Case mit Gummifüßen.
 // Beim Einleuchten fließt der Strom vom Gehäuse durch die Figur über den Hallenboden zur Erde: Stromschlag, RCD löst aus, Licht aus, Aufgabenfenster.
 //
 // Grundriss Raum 3: x 0..36, z -31..-3, Tür zum Flur bei x = 6.
 
 const ORT = { x: 7, z: -14 };            // Case mit Scheinwerfer
-const PODEST = { x: 3.7, z: -10.6 };
+const PODEST = { x: 3.7, z: -10.6 };     // erscheint erst nach dem ersten Einleuchten
+const KNOPF = { x: 9.6, z: -11.4 };      // startet die Station
+const TOR = { z: -23, b: 5, h: 3.2 };    // Rolltor in der Westwand (Öffnung in js/welt.js)
 
 function aufbauen(ctx) {
   const R3 = window.LF2.r3;
@@ -41,11 +45,13 @@ function aufbauen(ctx) {
 
   // ---------- Bausteine ----------
   function kabel(punkte, farbe = 0x1a1a1a, dicke = 0.035) {
+    const g = gruppe();
     for (let i = 1; i < punkte.length; i++) {
       const a = new THREE.Vector3(...punkte[i - 1]), b = new THREE.Vector3(...punkte[i]);
       const m = new THREE.Mesh(new THREE.BoxGeometry(dicke, dicke, a.distanceTo(b)), mat(farbe));
-      m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); G.add(m);
+      m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); g.add(m);
     }
+    return g;
   }
   // Stromverteiler auf Ständer mit Leitungsschutzschalter (schwarzer Hebel) und RCD (blauer Hebel, gelbe Prüftaste)
   function verteiler(x, z) {
@@ -82,7 +88,7 @@ function aufbauen(ctx) {
 
   const vx = ox - 2.5, vz = oz - 0.8;
   const rcdAus = verteiler(vx, vz);
-  kabel([[vx, 0.95, vz + 0.1], [vx + 0.2, 0.04, vz + 0.4], [ox - 0.85, 0.04, oz - 0.1], [ox - 0.68, 0.95, oz], [ox - 0.2, 1.3, oz + 0.15]]);
+  const leitung = kabel([[vx, 0.95, vz + 0.1], [vx + 0.2, 0.04, vz + 0.4], [ox - 0.85, 0.04, oz - 0.1], [ox - 0.68, 0.95, oz], [ox - 0.2, 1.3, oz + 0.15]]);
 
   // Schwebender Auftrag über dem Scheinwerfer
   const auftrag = (() => {
@@ -98,19 +104,100 @@ function aufbauen(ctx) {
   let zeit = 0;
   ctx.jedesBild(dt => { zeit += dt; auftrag.position.y = 2.6 + Math.sin(zeit * 2) * 0.07; });
 
-  // Podest mit Klemmbrett
-  ctx.box(0.6, 1.0, 0.4, 0x6b4a2b, PODEST.x, 0, PODEST.z);
-  teil(0.7, 0.04, 0.5, 0x8a6236, PODEST.x, 1.0, PODEST.z).rotation.x = 0.3;
-  teil(0.4, 0.01, 0.32, 0xffffff, PODEST.x, 1.04, PODEST.z + 0.02).rotation.x = 0.3;
+  // Podest mit Klemmbrett, fährt nach dem ersten Einleuchten aus dem Boden
+  const podest = gruppe(PODEST.x, 0, PODEST.z); podest.visible = false;
+  teil(0.6, 1.0, 0.4, 0x6b4a2b, 0, 0, 0, podest);
+  teil(0.7, 0.04, 0.5, 0x8a6236, 0, 1.0, 0, podest).rotation.x = 0.3;
+  teil(0.4, 0.01, 0.32, 0xffffff, 0, 1.04, 0.02, podest).rotation.x = 0.3;
+  function zeigePodest(dauer) {
+    if (podest.visible) return;
+    podest.visible = true;
+    ctx.sperre(PODEST.x - 0.3, PODEST.z - 0.2, PODEST.x + 0.3, PODEST.z + 0.2, 1.04);
+    tween(dauer, p => { podest.position.y = -1.3 * (1 - p) ** 2; });
+  }
+
+  // Startknopf der Station
+  ctx.box(0.5, 0.85, 0.5, 0x3a4048, KNOPF.x, 0, KNOPF.z);
+  zyl(0.21, 0.21, 0.06, 0xf2c200, KNOPF.x, 0.88, KNOPF.z);
+  const taster = zyl(0.15, 0.15, 0.12, 0x2ea043, KNOPF.x, 0.95, KNOPF.z, G, 24, { emissive: 0x2ea043 });
+
+  // ---------- Rolltor zur Müllhalde ----------
+  const tor = gruppe(0, TOR.h, TOR.z);
+  {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 64; const x = c.getContext('2d');
+    for (let i = 0; i < 8; i++) { x.fillStyle = '#9aa1a8'; x.fillRect(0, i * 8, 16, 6); x.fillStyle = '#6d737a'; x.fillRect(0, i * 8 + 6, 16, 2); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3);
+    const geo = new THREE.BoxGeometry(0.08, TOR.h, TOR.b); geo.translate(0, -TOR.h / 2, 0);
+    const blatt = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: t })); tor.add(blatt); ctx.kameraHindernisse.push(blatt);
+    teil(0.45, 0.45, TOR.b + 0.4, 0x6d737a, 0.25, TOR.h, TOR.z);
+    for (const dz of [-1, 1]) teil(0.4, TOR.h, 0.16, 0xf2c200, 0, 0, TOR.z + dz * TOR.b / 2);
+    // Ausläufer der Müllhalde vor dem Tor
+    let zufall = 11; const rnd = () => { zufall = (zufall * 16807) % 2147483647; return zufall / 2147483647; };
+    const farben = [0x2b2b2b, 0x3d3d40, 0x55595e, 0x6b4a2b, 0x7a5230, 0x8a2b22, 0x3a4a5a];
+    for (let i = 0; i < 34; i++) {
+      const px = (rnd() - 0.5) * 4, pz = (rnd() - 0.5) * 5, w = 0.4 + rnd() * 0.8, h = 0.3 + rnd() * 0.5;
+      const m = teil(w, h, 0.4 + rnd() * 0.7, farben[Math.floor(rnd() * farben.length)], -5 + px, Math.max(0, 1.7 - Math.hypot(px / 2, pz / 2.5) * 1.6), -27.2 + pz);
+      m.rotation.set((rnd() - 0.5) * 0.6, rnd() * 3, (rnd() - 0.5) * 0.6);
+    }
+    const par = zyl(0.3, 0.3, 0.55, 0x222222, -3.4, 0.9, -26.2); par.rotation.set(1.1, 0.4, 0.3);
+    zyl(0.5, 0.5, 0.12, 0x7a5230, -3.1, 0.5, -27.6).rotation.set(1.3, 0, 0.5);
+  }
+  const rolltor = (auf, dauer = 1.2) => { const von = tor.scale.y, nach = auf ? 0.03 : 1; return tween(dauer, p => { tor.scale.y = von + (nach - von) * p * p * (3 - 2 * p); }); };
+
+  // Zwei Wichtel tragen ein Gerät (THREE.Group) von der Müllhalde zum Ziel { x, y, z } und stellen es von hinten (-z) ab
+  async function bringe(geraet, ziel) {
+    const { baueWichtel, laufAnim, stehAnim } = window.LF2.r2.wichtelbau;
+    const paar = ['Hand 3', 'Hand 4'].map(n => { const w = baueWichtel(n); w.userData.schild.visible = true; G.add(w); return w; });
+    let traegt = true;
+    const gehe = (von, nach, tempo) => {
+      const dx = nach.x - von.x, dz = nach.z - von.z, richtung = Math.atan2(dx, dz);
+      return tween(Math.hypot(dx, dz) / tempo, (p, dt) => {
+        const x = von.x + dx * p, z = von.z + dz * p;
+        paar.forEach((w, i) => {
+          w.position.set(x + (i ? 0.55 : -0.55), 0, z); w.rotation.y = richtung;
+          if (p < 1) laufAnim(w, dt); else stehAnim(w);
+          if (traegt) w.userData.armL.rotation.x = w.userData.armR.rotation.x = -2.2;
+        });
+        if (traegt) geraet.position.set(x, 0.72 + Math.abs(Math.sin(p * 40)) * 0.04, z);
+      });
+    };
+    const draussen = { x: -3.2, z: TOR.z - 0.6 }, schwelle = { x: 1.2, z: TOR.z }, hinter = { x: ziel.x, z: ziel.z - 0.95 };
+    geraet.position.set(draussen.x, 0.72, draussen.z); geraet.visible = true;
+    paar.forEach((w, i) => { w.position.set(draussen.x + (i ? 0.55 : -0.55), 0, draussen.z); w.rotation.y = Math.PI / 2; });
+    await rolltor(true);
+    await gehe(draussen, schwelle, 2.6);
+    await gehe(schwelle, hinter, 2.6);
+    const a = geraet.position.clone();
+    await tween(0.6, p => { geraet.position.set(a.x + (ziel.x - a.x) * p, a.y + (ziel.y - a.y) * p + Math.sin(p * Math.PI) * 0.3, a.z + (ziel.z - a.z) * p); });
+    traegt = false; paar.forEach(stehAnim);
+    // Rückweg läuft nebenher weiter
+    (async () => {
+      await gehe(hinter, schwelle, 3.4); await gehe(schwelle, draussen, 3.4);
+      await rolltor(false); paar.forEach(w => G.remove(w));
+    })();
+  }
 
   // ---------- Zustand ----------
-  let unter = false, laeuft = false;       // unter = Versuch läuft, Scheinwerfer an
+  let da = false, unter = false, laeuft = false;       // da = Gerät steht an der Station, unter = Versuch läuft, Scheinwerfer an
   function stelleAuf(an) {
     unter = an;
     rcdAus(!an); strahl.visible = an; auftrag.visible = an;
     linse.material.emissive.set(an ? 0xffe08a : 0); linse.material.color.set(an ? 0xfff0b0 : 0x6f6a58);
   }
-  stelleAuf(!R3.schutzleiter.stand().unfall);
+  { const s = R3.schutzleiter.stand(); da = s.unfall; if (s.war) zeigePodest(0.01); }
+  stelleAuf(false); lampe.visible = leitung.visible = da;
+  ctx.jedesBild(() => { taster.material.emissiveIntensity = da || laeuft ? 0 : 0.5 + Math.sin(zeit * 5) * 0.5; });
+
+  async function starte() {
+    if (da || laeuft) return;
+    laeuft = true;
+    tween(0.3, p => { taster.position.y = 0.95 - Math.sin(p * Math.PI) * 0.06; });
+    window.LF2.spiel.kamera(0.71, 0.3, 6);              // Blick zum Rolltor
+    await bringe(lampe, { x: ox, y: 0.85, z: oz });
+    leitung.visible = true;
+    await warte(1.3);
+    da = true; laeuft = false; stelleAuf(true);
+  }
 
   // ---------- Effekte ----------
   function funken(pos) {
@@ -175,7 +262,7 @@ function aufbauen(ctx) {
     await tween(0.55, p => { h.fall = p * p; h.arm = 1 - p; });
     const sterneWeg = sterne(new THREE.Vector3(ox, 0.95, oz + 3.0));
     await warte(2.4);
-    R3.schutzleiter.unfall();
+    R3.schutzleiter.unfall(); zeigePodest(0.9);
     laeuft = false;
     ctx.steuerung(true);                   // das Fenster hält das Spiel an, Q und G sollen darin gehen
     oeffne(() => {
@@ -185,13 +272,14 @@ function aufbauen(ctx) {
     });
   }
   function oeffne(beimSchliessen) {
-    R3.schutzleiter.oeffne(ctx, { beimSchliessen, neustart: () => stelleAuf(true) });
+    R3.schutzleiter.oeffne(ctx, { beimSchliessen, neustart: () => { if (da) stelleAuf(true); else starte(); } });
   }
 
+  ctx.interaktion({ x: KNOPF.x, z: KNOPF.z, titel: 'Station starten', reichweite: 1.6, aktiv: () => !da && !laeuft, aktion: starte });
   ctx.interaktion({ x: ox, z: oz + 0.9, titel: 'einleuchten', hinweis: 'Drücke E zum Einleuchten', reichweite: 1.9, aktiv: () => unter && !laeuft, aktion: einleuchten });
-  ctx.interaktion({ x: PODEST.x, z: PODEST.z + 0.55, titel: 'Versuch auswerten oder neu starten', reichweite: 1.6, aktiv: () => !laeuft && R3.schutzleiter.stand().unfall, aktion: () => oeffne() });
+  ctx.interaktion({ x: PODEST.x, z: PODEST.z + 0.55, titel: 'Versuch auswerten oder neu starten', reichweite: 1.6, aktiv: () => !laeuft && podest.visible, aktion: () => oeffne() });
 
-  R3.test = { ORT, PODEST, einleuchten, oeffne };
+  R3.test = { ORT, PODEST, KNOPF, starte, einleuchten, oeffne };
 }
 
 window.LF2.raeume.raum3 = { aufbauen };
