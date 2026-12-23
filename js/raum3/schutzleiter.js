@@ -43,6 +43,7 @@ const mit = (b) => Object.keys(FELDER).filter(k => k[0] === b);
 const WEG = {
   hin: 'M130 182H346C376 182 372 116 400 108C428 116 424 182 452 182H472', rueck: 'M472 212H130',
   pe: 'M130 182H346C376 182 372 116 400 108V100H605V336H505V304H380Q366 304 366 290V256Q366 242 352 242H130',
+  rest: 'M400 108V100H605V336H505V304H380Q366 304 366 290V256Q366 242 352 242H130',
   mensch: 'M130 182H346C376 182 372 116 400 108V100H605V168H757L780 190V310L768 330V470H78V252',
 };
 // piktogramm = nur der Scheinwerfer mit dem Körperschluss, ohne Nummern und Mensch (Seite 1)
@@ -97,10 +98,11 @@ function maleSchaubild(svg, kaputt, z, werte) {
   t('mensch').style.display = kaputt ? '' : 'none';
   t('mund').setAttribute('height', z.fasst || z.weg ? 12 : 4);
   t('fluss').innerHTML = !z.an ? '' : (fehler ? `<path class="fehler" d="${kaputt ? WEG.mensch : WEG.pe}"/><path class="strom schnell" d="${kaputt ? WEG.mensch : WEG.pe}"/>` : '')
-    + `<path class="strom" d="${WEG.hin}"/><path class="strom" d="${WEG.rueck}"/>`;
+    + `<path class="strom" d="${WEG.hin}"/><path class="strom" d="${WEG.rueck}"/>`
+    + (kaputt ? `<path class="rest" d="${WEG.rest}"/><path class="rest kern" d="${WEG.rest}"/>` : ''); // korrodiert, nicht abgerissen: ein winziger Strom fließt trotzdem ab
   t('u').textContent = werte ? (heiss ? '230 V' : z.an ? '' : '0 V') : '';
   t('i').textContent = !werte ? '' : !z.an ? 'L 0 A, N 0 A' : !fehler ? 'L 4,35 A, N 4,35 A' : kaputt ? 'L 4,58 A, N 4,35 A' : 'L über 100 A, N 4,35 A';
-  t('d').textContent = !werte || !z.an ? '' : !fehler ? 'Differenz 0 mA' : kaputt ? 'Differenz 230 mA' : 'Differenz über 100 A';
+  t('d').textContent = !werte || !z.an ? '' : !fehler ? `Differenz ${kaputt ? 2 : 0} mA` : kaputt ? 'Differenz 232 mA' : 'Differenz über 100 A';
 }
 
 // ---------- Seiten ----------

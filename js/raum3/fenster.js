@@ -124,6 +124,9 @@ const CSS = `
 .sl .strom{fill:none;stroke:#fff;stroke-width:4;stroke-dasharray:7 13;animation:slfluss .5s linear infinite}
 .sl .fehler{fill:none;stroke:${ROT};stroke-width:12;stroke-linejoin:round}
 .sl .strom.schnell{stroke-width:5;animation-duration:.28s}
+.sl .rest{fill:none;stroke:#fff;stroke-width:10;stroke-linecap:round;stroke-dasharray:.1 47.9;animation:slrest 2.6s linear infinite}
+.sl .rest.kern{stroke:${ROT};stroke-width:6}
+@keyframes slrest{to{stroke-dashoffset:-48}}
 @keyframes slfluss{to{stroke-dashoffset:-20}}
 .sl [data-t="arm"]{transform-origin:757px 168px;transform:rotate(-82deg);transition:transform .55s cubic-bezier(.4,0,.3,1)}
 .sl .greift [data-t="arm"]{transform:none}
