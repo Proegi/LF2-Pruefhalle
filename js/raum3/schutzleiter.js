@@ -99,7 +99,7 @@ function maleSchaubild(svg, kaputt, z, werte) {
   t('mund').setAttribute('height', z.fasst || z.weg ? 12 : 4);
   t('fluss').innerHTML = !z.an ? '' : (fehler ? `<path class="fehler" d="${kaputt ? WEG.mensch : WEG.pe}"/><path class="strom schnell" d="${kaputt ? WEG.mensch : WEG.pe}"/>` : '')
     + `<path class="strom" d="${WEG.hin}"/><path class="strom" d="${WEG.rueck}"/>`
-    + (kaputt ? `<path class="rest" d="${WEG.rest}"/><path class="rest kern" d="${WEG.rest}"/>` : ''); // korrodiert, nicht abgerissen: ein winziger Strom fließt trotzdem ab
+    + (kaputt ? `<path class="rest" d="${WEG.rest}"/><path class="rest kern" d="${WEG.rest}"/><text x="377" y="284" font-size="18" font-weight="600" fill="${ROT}">&lt; 30 mA</text>` : ''); // korrodiert, nicht abgerissen: ein winziger Strom fließt trotzdem ab
   t('u').textContent = werte ? (heiss ? '230 V' : z.an ? '' : '0 V') : '';
   t('i').textContent = !werte ? '' : !z.an ? 'L 0 A, N 0 A' : !fehler ? 'L 4,35 A, N 4,35 A' : kaputt ? 'L 4,58 A, N 4,35 A' : 'L über 100 A, N 4,35 A';
   t('d').textContent = !werte || !z.an ? '' : !fehler ? `Differenz ${kaputt ? 2 : 0} mA` : kaputt ? 'Differenz 232 mA' : 'Differenz über 100 A';
