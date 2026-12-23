@@ -15,7 +15,7 @@ const FELDER = {
   l7: { o: ['leiten den Strom zur Erde', 'isolieren', 'dämpfen den Stromschlag'], r: 1 },
   l8: { o: ['Schutzleiter', 'Gehäuse', 'Neutralleiter'], r: 2 },
   l9: { o: ['praktisch gleich groß', 'sehr unterschiedlich', 'beide null'], r: 0 },
-  l10: { o: ['die Sicherung schneller war', 'kaum Strom zur Erde abfließen konnte', 'die Spannung am Gehäuse zu klein war'], r: 1 },
+  l10: { o: ['zu gut leitete', 'nicht ausreichend durchgängig war', 'den ganzen Strom zum RCD zurückführte'], r: 1 },
   l11: { o: ['über das Case', 'über den Neutralleiter', 'durch deinen Körper'], r: 2 },
   l12: { o: ['begrenzt aber seine Dauer', 'macht ihn aber völlig ungefährlich', 'senkt aber die Netzspannung'], r: 0 },
   l13: { o: ['von der Lampe bis zur Linse', 'vom Außenleiter bis zum Neutralleiter', 'vom Schutzkontakt des Steckers bis zum Gehäuse'], r: 2 },
@@ -45,12 +45,13 @@ const WEG = {
   pe: 'M130 182H346C376 182 372 116 400 108V100H605V336H505V304H380Q366 304 366 290V256Q366 242 352 242H130',
   mensch: 'M130 182H346C376 182 372 116 400 108V100H605V168H757L780 190V310L768 330V470H78V252',
 };
-function schaubild(kaputt) {
+// piktogramm = nur der Scheinwerfer mit dem Körperschluss, ohne Nummern und Mensch (Seite 1)
+function schaubild(kaputt, piktogramm = false) {
   const peWeg = 'M130 242H352Q366 242 366 256V290Q366 304 380 304H505';
   // Rost und Grünspan auf den letzten Zentimetern des Schutzleiters und an der Klemme
   const rost = [[436, 301, 5], [449, 307, 6], [462, 300, 7], [475, 306, 8], [487, 299, 7], [496, 312, 7], [515, 296, 7], [518, 311, 6], [502, 293, 5], [508, 326, 7]]
     .map(([x, y, r], i) => `<path d="M${Array.from({ length: 9 }, (_, k) => { const a = k * Math.PI * 2 / 9, q = r * (0.72 + ((i * 7 + k * 5) % 6) / 11); return `${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`; }).join('L')}Z" fill="${['#8a3f14', '#b5581c', '#5f2a10', '#4f9a86'][i % 4]}"/>`).join('');
-  return `<svg viewBox="0 0 960 520" role="img" aria-label="Aufgeschnittener Scheinwerfer mit Körperschluss, Schutzleiter ${kaputt ? 'korrodiert' : 'in Ordnung'}">
+  return `<svg ${piktogramm ? 'class="piktogramm" viewBox="296 40 376 312" role="img" aria-label="Aufgeschnittener Scheinwerfer, der braune Leiter berührt das Metallgehäuse"' : `viewBox="0 0 960 520" role="img" aria-label="Aufgeschnittener Scheinwerfer mit Körperschluss, Schutzleiter ${kaputt ? 'korrodiert' : 'in Ordnung'}"`}>
     <rect x="0" y="470" width="960" height="50" fill="#78828c"/><text x="944" y="501" text-anchor="end" font-size="18" fill="#fff">Hallenboden, mit der Erde verbunden</text>
     <path data-t="licht" d="M640 170L960 60V400L640 280Z" fill="#fff3b0"/>
     <rect x="376" y="372" width="200" height="82" fill="#2b2f35"/><path d="M376 378H576M376 412H576M376 448H576" stroke="#b9c1c9" stroke-width="6"/><path d="M380 372V454M572 372V454" stroke="#b9c1c9" stroke-width="7"/>
@@ -78,7 +79,7 @@ function schaubild(kaputt) {
       <rect data-t="arm" x="612" y="155" width="158" height="26" fill="#f5c542"/></g>
     <g data-t="fluss"></g>
     <path data-t="funken" d="M622 130l-8-30M640 136l12-30M600 138l-26-22M650 160l28-20M646 190l24 18" stroke="#ff9800" stroke-width="6"/>
-    ${kaputt ? nr(6, 470, 268) + nr(7, 540, 74) + nr(8, 846, 234) : nr(1, 185, 182) + nr(2, 235, 212) + nr(3, 285, 242) + nr(4, 78, 98) + nr(5, 448, 70)}
+    ${piktogramm ? '' : kaputt ? nr(6, 470, 268) + nr(7, 540, 74) + nr(8, 846, 234) : nr(1, 185, 182) + nr(2, 235, 212) + nr(3, 285, 242) + nr(4, 78, 98) + nr(5, 448, 70)}
     <g font-size="17" font-weight="600" fill="${T}"><text data-t="i" x="16" y="34"></text><text data-t="d" x="16" y="58" fill="${ROT}"></text></g>
     <text data-t="u" x="566" y="${kaputt ? 81 : 70}" font-size="24" font-weight="600" fill="${ROT}"></text>
   </svg>`;
@@ -106,7 +107,7 @@ function maleSchaubild(svg, kaputt, z, werte) {
 // Strom einschalten, der RCD löst verlangsamt aus. Die Aufgaben darunter werden erst nach dem Durchspielen frei.
 function schaubilder({ el, uhren, stand, speichere, freigeben: frei }) {
   const freigeben = () => { const [a, b] = stand().gespielt; frei([a, b, a && b]); };
-  const werte = stand().geloest > 2;
+  const werte = stand().geloest[2];
   const geklickt = new Set();
   el.querySelectorAll('[data-bild]').forEach((b, k) => {
     const kaputt = k === 1, z = { an: false, raus: false, greift: false, fasst: false, weg: false };
@@ -191,12 +192,79 @@ function fazit({ el }) {
       : 'Nichts schaltet ab. Das Gehäuse bleibt unter Spannung, bis es jemand anfasst.');
   };
   regler.oninput = male; male();
+  koerperstrom(ziel);
+}
+// Zeit-Strom-Diagramm für 50 Hz, linke Hand zu den Füßen (VDE V 0140-479-1), nach dem Lehrbuch nachgezeichnet.
+// Kurven als [mA, s]: b = Loslassschwelle, c1 bis c3 = Flimmerschwelle und die Grenzen von AC-4-1 bis AC-4-3
+const KURVEN = {
+  b: [[5, 10], [5, 7], [200, 0.01]],
+  c1: [[37, 10], [37.2, 5], [39.7, 2.6], [43.8, 1.5], [49.6, 0.95], [61, 0.66], [85, 0.51], [139, 0.45], [193, 0.39], [280, 0.3], [374, 0.2], [434, 0.127], [463, 0.061], [471, 0.022], [487, 0.01]],
+  c2: [[49.6, 10], [51.7, 5], [56.2, 2.4], [63.5, 1.38], [75, 0.91], [94, 0.69], [123, 0.6], [193, 0.53], [292, 0.42], [441, 0.29], [614, 0.167], [773, 0.088], [890, 0.042], [966, 0.02], [1000, 0.01]],
+  c3: [[78, 10], [81, 5], [91, 2.6], [107, 1.5], [133, 1], [171, 0.81], [228, 0.74], [345, 0.63], [521, 0.48], [724, 0.33], [967, 0.2], [1190, 0.106], [1380, 0.046], [1500, 0.02], [1590, 0.01]],
+};
+// Einwirkdauer, ab der eine Kurve beim Strom i (mA) überschritten ist, sonst null
+function dauerBei(kurve, i) {
+  for (let k = 1; k < kurve.length; k++) {
+    const [i0, t0] = kurve[k - 1], [i1, t1] = kurve[k];
+    if (i >= i0 && i <= i1 && i1 > i0) return t0 * (t1 / t0) ** (Math.log(i / i0) / Math.log(i1 / i0));
+  }
+  return null;
+}
+function koerperstrom(ziel) {
+  const LI = 100, RE = 1070, OB = 64, UN = 374, IMAX = 5000;
+  const X = (i) => LI + (Math.log10(i) + 1) / (Math.log10(IMAX) + 1) * (RE - LI), Y = (t) => OB + (1 - Math.log10(t)) / 3 * (UN - OB);
+  const weich = (p) => p.map((q, k) => {     // Catmull-Rom durch alle Punkte
+    if (!k) return `${q[0]} ${q[1]}`;
+    const a = p[k - 2] || p[k - 1], b = p[k - 1], d = p[k + 1] || q;
+    return `C${b[0] + (q[0] - a[0]) / 6} ${b[1] + (q[1] - a[1]) / 6} ${q[0] - (d[0] - b[0]) / 6} ${q[1] - (d[1] - b[1]) / 6} ${q[0]} ${q[1]}`;
+  }).join('');
+  const punkte = (k) => KURVEN[k].map(([i, t]) => [X(i), Y(t)]);
+  const linie = { b: punkte('b').map(q => q.join(' ')).join('L'), c1: weich(punkte('c1')), c2: weich(punkte('c2')), c3: weich(punkte('c3')) };
+  // Jede Fläche reicht von ihrer Grenzkurve bis zum rechten Rand, die nächste liegt darüber
+  const flaeche = (d, farbe) => `<path d="M${d}L${RE} ${UN}V${OB}Z" fill="${farbe}"/>`;
+  const gerade = (i) => `${X(i)} ${OB}V${UN}`;
+  const grenze = (d) => `<path d="M${d}" fill="none" stroke="${T}" stroke-width="3"/>`;
+  const name = (x, y, t) => `<text x="${x}" y="${y}" text-anchor="middle" font-weight="600">${t}</text>`;
+  const kopf = (x, a, b, anker = 'middle') => `<text x="${x}" y="22" text-anchor="${anker}">${a}<tspan x="${x}" dy="20">${b}</tspan></text>`;
+  const zeit = (t) => t >= 1 ? de(t, 0) + ' s' : t >= 0.1 ? de(t, 1) + ' s' : de(t, 2) + ' s';
+  const box = document.createElement('div');
+  box.innerHTML = `<h3 style="margin-top:44px">Ab wann ist der Strom tödlich?</h3><p style="margin:0;max-width:52em">Das hängt davon ab, wie viel Strom durch deinen Körper fließt und wie lange. Als Faustregel gelten Wechselströme ab 50 mA als lebensgefährlich. Bei einem Körperwiderstand von 1 kΩ reichen dafür 50 V.<b class="tu">Verschiebe den Regler von 0 V bis 230 V und beobachte, wie sich der Strom durch deinen Körper verändert.</b></p>
+    <div class="werte"><div><span>Berührungsspannung</span><strong data-ku></strong></div><div><span>Körperwiderstand</span><strong>1 kΩ</strong></div><div><span>Strom durch den Körper</span><strong data-ki></strong></div></div>
+    <p data-kw role="status" style="font-size:19px;font-weight:600;margin:0 0 10px;min-height:1.6em"></p>
+    <div class="kurve"><div><div style="display:flex;gap:14px;align-items:center;margin:0 ${30 / 11}% 10px ${LI / 11}%"><span>0 V</span><input type="range" min="0" max="230" step="1" value="0" aria-label="Berührungsspannung in Volt" style="flex:1;min-width:0"><span>230 V</span></div>
+      <svg viewBox="0 0 1100 436" font-size="16" fill="${T}" role="img" aria-label="Zeit-Strom-Diagramm mit den Wirkungsbereichen AC-1 bis AC-4">
+      <rect x="${LI}" y="${OB}" width="${RE - LI}" height="${UN - OB}" fill="#7db2e3"/>
+      ${flaeche(gerade(0.5), '#c6def5')}${flaeche(linie.b, '#e8f5fd')}${flaeche(linie.c1, '#fde0d3')}${flaeche(linie.c2, '#fac5ab')}${flaeche(linie.c3, '#f5a283')}${flaeche(gerade(2000), '#ee7453')}
+      ${[0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].map(i => `<path d="M${gerade(i)}" stroke="${T}" stroke-opacity=".28"/><text x="${X(i)}" y="${UN + 24}" text-anchor="middle">${String(i).replace('.', ',')}</text>`).join('')}
+      ${[10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01].map(t => `<path d="M${LI} ${Y(t)}H${RE}" stroke="${T}" stroke-opacity=".28"/><text x="${LI - 10}" y="${Y(t) + 5}" text-anchor="end">${String(t).replace('.', ',')}</text>`).join('')}
+      ${grenze(gerade(0.5))}${grenze(linie.b)}${grenze(linie.c1)}${grenze(linie.c2)}${grenze(linie.c3)}${grenze(gerade(2000))}
+      ${[0.5, 5, 37].map(i => `<circle cx="${X(i)}" cy="${OB}" r="6"/>`).join('')}
+      ${kopf(X(0.5), 'Wahrnehmbarkeits-', 'schwelle')}${kopf(X(5), 'Loslass-', 'schwelle')}${kopf(X(37), 'Flimmer-', 'schwelle')}${kopf(RE, 'Herz- und', 'Atemstillstand', 'end')}
+      ${name((X(0.1) + X(0.5)) / 2, 226, 'AC-1')}${name(X(3), 226, 'AC-2')}${name(X(140), Y(0.13), 'AC-3')}${name((X(2000) + RE) / 2, 226, 'AC-4')}
+      <path d="M${X(42)} ${Y(3)}L${X(190)} 108M${X(68)} ${Y(2.2)}L${X(190)} 134" stroke="${T}" stroke-width="1.5"/>
+      <text x="${X(200)}" y="113" font-weight="600">AC-4-1</text><text x="${X(200)}" y="139" font-weight="600">AC-4-2</text><text x="${X(200)}" y="165" font-weight="600">AC-4-3</text>
+      <text x="${(LI + RE) / 2}" y="${UN + 54}" text-anchor="middle">Strom durch den Körper in mA</text><text transform="translate(24 ${(OB + UN) / 2}) rotate(-90)" text-anchor="middle">Einwirkdauer in s</text>
+      <g data-kl><path d="M0 ${OB}V${UN}" stroke="#004993" stroke-width="4"/><circle cy="${UN}" r="10" fill="#fff" stroke="#004993" stroke-width="5"/><circle data-kb r="8" fill="#004993"/><circle data-kc r="8" fill="${ROT}"/></g></svg>
+      <p style="font-size:15px;margin:6px 0 0">Wechselstrom 50 Hz, Stromweg von der linken Hand zu den Füßen, nach VDE V 0140-479-1</p></div></div>`;
+  ziel.appendChild(box);
+  const regler = box.querySelector('input'), q = (s) => box.querySelector(s);
+  const male = () => {
+    const u = Number(regler.value), i = u;    // 1 V an 1 kΩ = 1 mA
+    const tb = dauerBei(KURVEN.b, i), tc = dauerBei(KURVEN.c1, i);
+    q('[data-ku]').textContent = u + ' V'; q('[data-ki]').textContent = i + ' mA';
+    q('[data-kl]').style.display = i ? '' : 'none';
+    if (i) q('[data-kl]').setAttribute('transform', `translate(${X(i)})`);
+    for (const [n, t] of [['[data-kb]', tb], ['[data-kc]', tc]]) { q(n).style.display = t ? '' : 'none'; if (t) q(n).setAttribute('cy', Y(t)); }
+    q('[data-kw]').textContent = !i ? 'Es fließt kein Strom.' : tc ? `${tc < 1 ? 'Schon nach' : 'Nach'} etwa ${zeit(tc)} droht Herzkammerflimmern. Das ist lebensgefährlich.`
+      : tb ? `Nach etwa ${zeit(tb)} verkrampfen deine Muskeln. Du kannst nicht mehr loslassen.` : 'Du spürst den Strom, kannst aber noch loslassen.';
+  };
+  regler.oninput = male; male();
 }
 
-const lueckentext = ({ feld }) => `<div class="text">
+const lueckentext = ({ feld }) => `<div class="text">${schaubild(true, true)}
       <p>Du hast beim Einleuchten das Gehäuse des Scheinwerfers angefasst und einen ${feld('l1')} bekommen. Im Scheinwerfer berührte nämlich der ${feld('l2')} das Metallgehäuse. Das nennt man einen ${feld('l3')}. Zwischen Gehäuse und Erde lagen dadurch bis zu ${feld('l4')} an.</p>
       <p>Eigentlich soll der Fehlerstrom in so einem Fall sofort über den ${feld('l5')} abfließen. Der war aber ${feld('l6')}. Über das Case konnte auch nichts abfließen, denn seine Gummifüße ${feld('l7')}.</p>
-      <p>Der RCD vergleicht den Strom im Außenleiter mit dem Strom im ${feld('l8')}. Bis zu deiner Berührung waren beide ${feld('l9')}, weil ${feld('l10')}. Der RCD hat den Fehler also nicht bemerkt.</p>
+      <p>Der RCD vergleicht den Strom im Außenleiter mit dem Strom im ${feld('l8')}. Bis zu deiner Berührung waren beide ${feld('l9')}, weil der Schutzleiter ${feld('l10')} und so kaum Strom zur Erde abfließen konnte. Der RCD hat den Fehler also nicht bemerkt.</p>
       <p>Dann hast du das Gehäuse angefasst. Der Strom floss ${feld('l11')} und über den Hallenboden zur Erde. Erst jetzt hat der RCD abgeschaltet. Er verhindert den Stromschlag in diesem Fall nicht, ${feld('l12')}.</p>
       <p>Bei der Prüfung nach DIN VDE 0701/0702 wäre der Defekt aufgefallen. Dabei wird auch die Verbindung ${feld('l13')} gemessen. Hier wäre der Messwert ${feld('l14')} gewesen. Ein solches Gerät ${feld('l15')}.</p></div>`;
 const stromweg = ({ feld, zeile, freitext, stand }) => { const g = stand().gespielt, zu = (x) => x ? '' : ' disabled'; return `<div class="paar">
@@ -207,7 +275,7 @@ const stromweg = ({ feld, zeile, freitext, stand }) => { const g = stand().gespi
           <fieldset data-aufg="1"${zu(g[1])}>${zeile(6, 's7')}${zeile(7, 's8', 'Spannung zwischen Gehäuse und Erde, wenn der Strom eingeschaltet ist')}${zeile(8, 's9', 'Bei Berührung fließt der Fehlerstrom über')}
           <div class="zeile"><span></span><label>Welche Messung hätte den Unfall verhindert? ${feld('s10')}</label></div></fieldset></div>
       </div>
-      <fieldset data-aufg="2"${zu(g[0] && g[1])}>${freitext('Beschreibe in eigenen Worten <b>(ohne KI!)</b>, was bei einem defekten Schutzleiter passiert.')}</fieldset>`; };
+      <fieldset data-aufg="2"${zu(g[0] && g[1])}>${freitext('Beschreibe in eigenen Worten <b>(ohne KI!)</b>, was bei einem zu hohen Schutzleiterwiderstand passieren kann.')}</fieldset>`; };
 const rechnung = ({ feld }) => `<div class="rechnung">
       <div><div><h3>Ablesen</h3><p>Wie groß der Schutzleiterwiderstand höchstens sein darf, ist in DIN EN 50678 (VDE 0701) und DIN EN 50699 (VDE 0702) festgelegt. Im Ablaufdiagramm steht der Wert auch. Dein Scheinwerfer hat eine Anschlussleitung von 5 m Länge.<b class="tu">Lies den Grenzwert im Ablaufdiagramm ab.</b></p><button data-diagramm>Ablaufdiagramm öffnen</button></div>
         <div class="erg"><span>R<sub>PE</sub> =</span> ${feld('g1')}</div></div>
@@ -233,11 +301,12 @@ window.LF2.r3.schutzleiter = baue({
   id: 'schutzleiter', titel: 'Schutzleiterwiderstand', version: 3, migriere, felder: FELDER,
   zaehler: { stromschlaege: 0, lueckentext: 0, messung: 0, schema: 0, grenzwert: 0 }, unfallZaehler: 'stromschlaege',
   seiten: [
-    { titel: 'Was ist passiert?', kurz: 'Unfall', zaehler: 'lueckentext', felder: mit('l'), html: lueckentext },
-    { titel: 'Welche Messung hätte den defekten Schutzleiter entdeckt?', kurz: 'Messung', zaehler: 'messung', felder: [], messung: {
+    { titel: 'Was ist passiert?', kurz: 'Unfall', zaehler: 'lueckentext', felder: mit('l'), html: lueckentext,
+      start: ({ el }) => { const b = el.querySelector('.piktogramm'); maleSchaubild(b, true, { an: true }, false); b.querySelector('[data-t="licht"]').remove(); } },
+    { titel: 'Welche Messung hätte den Fehler entdeckt?', kurz: 'Messung', zaehler: 'messung', felder: [], messung: {
       richtig: [0], text: 'Der Scheinwerfer hat Schutzklasse I.<b class="tu">Klicke die Messung im Ablaufdiagramm an.</b>',
-      binde: 'Bei der Messung des Schutzleiterwiderstands prüfst du die Verbindung vom Schutzkontakt des Steckers bis zum Gehäuse. Ist sie korrodiert oder unterbrochen, ist der Messwert zu hoch. Der Scheinwerfer wäre durchgefallen und niemand hätte ihn mehr eingeschaltet.' } },
-    { titel: 'Der Weg des Stroms', kurz: 'Stromweg', zaehler: 'schema', felder: mit('s'), html: stromweg, start: schaubilder, muster: (s) => { s.gespielt = [true, true]; } },
+      binde: 'Bei der Messung des Schutzleiterwiderstands prüfst du die Verbindung vom Schutzkontakt des Steckers bis zum Gehäuse. Ist sie korrodiert oder unterbrochen, ist der Messwert zu hoch.' } },
+    { titel: 'Der Weg des Stroms', kurz: 'Stromweg', zaehler: 'schema', felder: mit('s'), html: stromweg, gespielt: [0, 1], start: schaubilder, muster: (s) => { s.gespielt = [true, true]; } },
     { titel: 'Der Grenzwert', kurz: 'Grenzwert', zaehler: 'grenzwert', felder: mit('g'), html: rechnung, start: (h, fertig) => { if (fertig) fazit(h); } },
   ],
 });

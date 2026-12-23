@@ -202,8 +202,11 @@ function erstelleCtx(raum) {
       stationen.push(s);
       return s;
     },
-    // Unsichtbare Sperre für den Spieler
-    sperre(x1, z1, x2, z2, hoehe = 99) { welt.kollider.push({ x1, x2, z1, z2, y2: hoehe }); },
+    // Unsichtbare Sperre für den Spieler, Rückgabe zum späteren Aufheben (aufheben())
+    sperre(x1, z1, x2, z2, hoehe = 99) {
+      const k = { x1, x2, z1, z2, y2: hoehe }; welt.kollider.push(k);
+      return { aufheben() { const i = welt.kollider.indexOf(k); if (i >= 0) welt.kollider.splice(i, 1); } };
+    },
     // immer = true: Taste wirkt auch bei offenem Fenster (Standardverhalten des Browsers wird unterdrückt)
     taste(code, f, { immer = false } = {}) { ((immer ? immerTasten : tastenAktionen)[code] ||= []).push(f); },
     jedesBild(f) { jedesBildListe.push(f); },

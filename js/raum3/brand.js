@@ -169,7 +169,7 @@ function aufbauen(ctx, w) {
     oeffne();
   }
   function oeffne() {
-    station.oeffne(ctx, { neustart: () => { if (da) plaetze.forEach(p => p.stelle('bereit')); else starte(); } });
+    station.oeffne(ctx, { neustart: () => { da = false; plaetze.forEach(p => p.stelle('weg')); podest.weg(); } });
   }
 
   w.knopf({ x: MITTE + 3.6, z: -11.2 }, () => !da && !laeuft, starte);

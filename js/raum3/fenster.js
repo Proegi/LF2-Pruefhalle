@@ -4,17 +4,18 @@
 //
 // def = {
 //   id        Spielstand unter lf2spiel_r3_<id>, Zähler fürs spätere Zertifikat unter lf2spiel_r3_statistik[<id>]
-//   titel     Text in der Kopfleiste
+//   titel     Thema in der Kopfleiste, erscheint erst nach der gelösten Messung (sonst verrät es die Antwort)
 //   version, migriere(alt, neu)   alter Spielstand mit anderer Version, Rückgabe = neuer Stand
 //   zaehler   Startwerte der Zähler (debug und antwort = Freitext kommen dazu), unfallZaehler = Name des Zählers für den Unfall
 //   felder    { <id>: { o: Optionen, r: Index der richtigen } oder { wert, tol (absolut), e: Einheit } }
-//   seiten    [{ titel, kurz, zaehler, felder: [ids], html(h), start(h, fertig), muster(stand) }]
+//   seiten    [{ titel, kurz, zaehler, felder: [ids], html(h), start(h, fertig), muster(stand), gespielt: [Plätze in stand().gespielt] }]
 //             messung: { richtig: [Nummern in KAESTEN], text, binde } statt html = Messung im Ablaufdiagramm anklicken
 // }
 // Aufgaben erst nach dem Durchspielen freigeben: <fieldset data-aufg="0"> ... und h.freigeben([true, false, ...]).
 // Freitext: <textarea data-frei>, ungeprüft, landet als antwort in der Statistik.
 // Diagramm nach der Lösung: <div data-fazit></div>, dorthin wird gescrollt.
-// Debug: dreimal kurz in die obere linke Ecke des Fensters klicken löst die aktuelle Seite.
+// Debug: dreimal kurz in die obere linke Ecke des Fensters klicken löst nur die aktuelle Seite.
+// Seite leeren: Eingaben der Seite weg, sie gilt wieder als ungelöst. Versuch neu starten: Spielstand der Station weg, neustart() räumt die Szene auf.
 
 const SPERRE = 15;                        // Sekunden nach einer falschen Messung
 const lesen = (k, std) => { try { return JSON.parse(localStorage.getItem('lf2spiel_' + k)) ?? std; } catch { return std; } };
@@ -70,8 +71,9 @@ const CSS = `
 .sl .text{font-size:19px;line-height:2.05;max-width:52em}
 .sl .text p{margin:0 0 1em}
 .sl footer{flex:none;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 40px;background:#fff;box-shadow:0 -2px 10px rgba(0,0,0,.13);z-index:1}
-#panel .sl footer .neu{background:transparent;color:#004993;margin-left:auto}
-#panel .sl footer .neu:hover{background:#e6eef7}
+#panel .sl footer .neu{background:transparent;color:#004993}
+.sl footer [data-status]{margin-right:auto}
+#panel .sl footer .neu:hover:not(:disabled){background:#e6eef7}
 .sl .suche{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:start}
 .sl .plan{position:relative;box-shadow:0 1px 5px rgba(0,0,0,.3)}
 .sl .plan img{display:block;width:100%}
@@ -92,6 +94,13 @@ const CSS = `
 .sl .mess details[open] summary::after{content:'−'}
 .sl .mess summary:hover{color:#004993}
 .sl .mess p{margin:0 0 12px}
+.sl header p.neu{animation:slthema 1.6s ease-out}
+@keyframes slthema{from{opacity:0}}
+.sl .rueckfrage{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#212b36b3;padding:20px}
+.sl .rueckfrage>div{background:#fff;padding:30px 36px;max-width:34em;box-shadow:0 10px 34px rgba(0,0,0,.45)}
+.sl .rueckfrage p{margin:0 0 22px}
+.sl .rueckfrage .tun{margin:0}
+.sl .piktogramm{float:right;width:min(400px,42%);margin:6px 0 16px 36px}
 .sl .binde{position:absolute;z-index:3;left:-5%;right:-5%;top:32%;transform:rotate(-4deg);background:#2e7d32;color:#fff;padding:28px 12%;font-size:19px;box-shadow:0 10px 34px rgba(0,0,0,.45);animation:slbinde .45s cubic-bezier(.2,.8,.2,1)}
 .sl .binde strong{display:block;font-size:42px;font-weight:300;line-height:1.1}
 .sl .binde p{margin:8px 0 14px;max-width:50em}
@@ -151,7 +160,7 @@ const CSS = `
 .sl .fragen .zeile{grid-template-columns:minmax(0,1fr);gap:4px;margin:0 0 18px}
 .sl .abschnitt{margin:0 0 34px}
 .sl .abschnitt>p{max-width:52em;margin:0 0 14px}
-@media(max-width:860px){.sl header p{padding:16px 120px 8px 16px;font-size:18px}.sl nav{padding:0 4px}#panel .sl nav button{padding:10px 11px}.sl main{padding:20px 16px 28px}.sl footer{padding:10px 16px}#panel .sl h2{font-size:27px}.sl .suche,.sl .paar,.sl .rechnung>div{grid-template-columns:minmax(0,1fr)}.sl .sagt{min-height:0}.sl .binde{top:14%;padding:22px 9%;font-size:16px}}
+@media(max-width:860px){.sl .piktogramm{float:none;width:100%;max-width:400px;margin:0 0 16px}.sl header p{padding:16px 120px 8px 16px;font-size:18px}.sl nav{padding:0 4px}#panel .sl nav button{padding:10px 11px}.sl main{padding:20px 16px 28px}.sl footer{padding:10px 16px}#panel .sl h2{font-size:27px}.sl .suche,.sl .paar,.sl .rechnung>div{grid-template-columns:minmax(0,1fr)}.sl .sagt{min-height:0}.sl .binde{top:14%;padding:22px 9%;font-size:16px}}
 @media(prefers-reduced-motion:reduce){.sl *{animation:none!important;transition:none!important}#panel .sl button.blinkt{background:#f39100}}
 `;
 
@@ -160,12 +169,18 @@ const de = (v, n) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maxim
 
 function baue(def) {
   const { felder: FELDER, seiten: SEITEN } = def, SCHLUESSEL = 'r3_' + def.id;
-  // war = Unfall schon einmal erlebt (Podest sichtbar), gespielt = durchgespielte Schaubilder, treffer = schon gefundene Messungen
+  // war = Unfall schon einmal erlebt (Podest sichtbar), geloest = je Seite true oder false, gespielt = durchgespielte Schaubilder, treffer = schon gefundene Messungen
+  const frisch = () => ({ v: def.version, unfall: false, war: false, seite: 0, geloest: [], werte: {}, gespielt: [], treffer: [], sperreBis: 0 });
   function stand() {
-    const alt = lesen(SCHLUESSEL, {}), neu = { v: def.version, unfall: false, war: false, seite: 0, geloest: 0, werte: {}, gespielt: [], treffer: [], sperreBis: 0 };
-    if (alt.v === def.version) return { ...neu, ...alt };
-    return def.migriere ? def.migriere(alt, neu, merke) : { ...neu, unfall: !!alt.unfall, war: !!alt.war };
+    const alt = lesen(SCHLUESSEL, {}), neu = frisch();
+    const s = alt.v === def.version ? { ...neu, ...alt } : def.migriere ? def.migriere(alt, neu, merke) : { ...neu, unfall: !!alt.unfall, war: !!alt.war };
+    // früher stand hier die Anzahl der gelösten Seiten
+    if (!Array.isArray(s.geloest)) s.geloest = Array(Number(s.geloest) || 0).fill(true);
+    return s;
   }
+  // Eine Seite ist offen, wenn alle davor gelöst sind oder sie selbst schon gelöst ist
+  const offen = (s, i) => i === s.seite || !!s.geloest[i] || SEITEN.slice(0, i).every((_, k) => s.geloest[k]);
+  const MESS = SEITEN.findIndex(x => x.messung);
   const speichere = (s) => schreiben(SCHLUESSEL, s);
   function zaehle(was) {
     const st = lesen('r3_statistik', {}), e = st[def.id] = { ...def.zaehler, debug: 0, ...st[def.id] };
@@ -215,7 +230,7 @@ function baue(def) {
     function messung(n) {
       const m = SEITEN[n].messung, plan = el.querySelector('.plan'), knoepfe = [...plan.querySelectorAll('[data-kasten]')];
       const tick = () => {
-        const s = stand(), fertig = s.geloest > n, rest = Math.ceil((s.sperreBis - Date.now()) / 1000);
+        const s = stand(), fertig = !!s.geloest[n], rest = Math.ceil((s.sperreBis - Date.now()) / 1000);
         plan.classList.toggle('zu', rest > 0 && !fertig);
         knoepfe.forEach((b, i) => { const t = fertig ? m.richtig.includes(i) : s.treffer.includes(i); b.disabled = fertig || rest > 0 || t; b.classList.toggle('treffer', t); });
         plan.querySelector('[data-uhr]').textContent = Math.max(0, rest);
@@ -242,15 +257,32 @@ function baue(def) {
 
     // ---------- Seiten ----------
     function markiere(n) { for (const id of SEITEN[n].felder) { const e = el.querySelector(`[data-f="${id}"]`); e.classList.remove('ok', 'falsch', 'leer'); e.classList.add(bewerte(id, e.value)); } }
-    function loeseSeite(n) { const z = stand(); z.geloest = Math.max(z.geloest, n + 1); speichere(z); zeichne(); }
+    function loeseSeite(n) { const z = stand(); z.geloest[n] = true; speichere(z); zeichne(); }
     function geheZu(i) { const z = stand(); z.seite = i; speichere(z); delete el.dataset.seite; zeichne(); }
+    function leere(n) {
+      const z = stand(), S = SEITEN[n];
+      for (const id of S.felder) delete z.werte[id];
+      for (const i of S.gespielt || []) z.gespielt[i] = false;
+      if (S.messung) z.treffer = [];
+      if (el.querySelector('[data-frei]')) { delete z.werte.frei; merke(''); }
+      z.geloest[n] = false; speichere(z); delete el.dataset.seite; zeichne();
+    }
+    function rueckfrage(text, ja, f) {
+      const r = document.createElement('div'); r.className = 'rueckfrage'; r.setAttribute('role', 'alertdialog'); r.setAttribute('aria-label', ja);
+      r.innerHTML = `<div><p>${text}</p><div class="tun"><button data-ja>${ja}</button><button data-nein>Abbrechen</button></div></div>`;
+      r.querySelector('[data-nein]').onclick = () => r.remove();
+      r.querySelector('[data-ja]').onclick = () => { r.remove(); f(); };
+      el.appendChild(r); r.querySelector('[data-nein]').focus();
+    }
+    let themaWar = null;                   // null = Fenster gerade erst geöffnet, dann nicht einblenden
     function zeichne() {
       stoppe();
-      const s = stand(), n = s.seite, fertig = s.geloest > n, S = SEITEN[n];
+      const s = stand(), n = s.seite, fertig = !!s.geloest[n], S = SEITEN[n];
+      const thema = MESS < 0 || !!s.geloest[MESS], neuesThema = thema && themaWar === false; themaWar = thema;
       const oben = el.dataset.seite === String(n) ? el.querySelector('main')?.scrollTop || 0 : 0; el.dataset.seite = n;
-      el.innerHTML = `<header><p>${def.titel}</p><nav aria-label="Seiten">${SEITEN.map((x, i) => `<button data-seite="${i}" class="${i === n ? 'da' : ''}"${i > s.geloest ? ' disabled' : ''}${i === n ? ' aria-current="page"' : ''}>${x.kurz}${s.geloest > i ? ' ✓' : ''}</button>`).join('')}</nav></header>
+      el.innerHTML = `<header><p${neuesThema ? ' class="neu"' : ''}>${thema ? def.titel : '&nbsp;'}</p><nav aria-label="Seiten">${SEITEN.map((x, i) => `<button data-seite="${i}" class="${i === n ? 'da' : ''}"${offen(s, i) ? '' : ' disabled'}${i === n ? ' aria-current="page"' : ''}>${x.kurz}${s.geloest[i] ? ' ✓' : ''}</button>`).join('')}</nav></header>
         <main><h2>${S.titel}</h2>${S.messung ? messungHtml(S.messung) : S.html(h)}</main>
-        <footer>${S.felder.length ? '<button data-pruefen>Prüfen</button>' : ''}${fertig && n < SEITEN.length - 1 ? '<button data-weiter>Weiter</button>' : ''}<span data-status role="status">${fertig ? 'Alles richtig.' : ''}</span><button class="neu" data-neu>Versuch neu starten</button></footer>`;
+        <footer>${S.felder.length ? '<button data-pruefen>Prüfen</button>' : ''}${fertig && n < SEITEN.length - 1 && offen(s, n + 1) ? '<button data-weiter>Weiter</button>' : ''}<span data-status role="status">${fertig ? 'Alles richtig.' : ''}</span><button class="neu" data-leeren>Seite leeren</button><button class="neu" data-neu>Versuch neu starten</button></footer>`;
       el.querySelectorAll('[data-f]').forEach(e => {
         const f = () => { const z = stand(); z.werte[e.dataset.f] = e.value; speichere(z); e.classList.remove('ok', 'falsch', 'leer'); };
         e.addEventListener('input', f); e.addEventListener('change', f);
@@ -259,16 +291,17 @@ function baue(def) {
       const klick = (q, f) => { const b = el.querySelector(q); if (b) b.onclick = f; };
       klick('[data-weiter]', () => geheZu(n + 1));
       klick('[data-diagramm]', () => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ', key: 'q' })));
-      klick('[data-neu]', () => {
-        // Szene zurücksetzen, gelöste Seiten bleiben gelöst
-        const z = stand(); z.unfall = false; speichere(z);
+      klick('[data-leeren]', () => rueckfrage('Alle Eingaben auf dieser Seite werden gelöscht.', 'Seite leeren', () => leere(n)));
+      klick('[data-neu]', () => rueckfrage('Der Versuch wird komplett zurückgesetzt. Alle Eingaben und gelösten Seiten dieser Station gehen verloren.', 'Alles zurücksetzen', () => {
+        // Die Zähler in der Statistik bleiben erhalten
+        speichere(frisch()); merke('');
         ctx.schliessePanel(); neustart();
-      });
+      }));
       klick('[data-pruefen]', () => {
         const z = stand();
         const erg = S.felder.map(id => bewerte(id, z.werte[id]));
         const alle = erg.every(r => r === 'ok');
-        if (z.geloest <= n) { zaehle(S.zaehler); if (alle) { loeseSeite(n); el.querySelector('[data-fazit]')?.scrollIntoView({ behavior: 'smooth' }); } }
+        if (!z.geloest[n]) { zaehle(S.zaehler); if (alle) { loeseSeite(n); el.querySelector('[data-fazit]')?.scrollIntoView({ behavior: 'smooth' }); } }
         markiere(n);
         el.querySelector('[data-status]').textContent = alle ? 'Alles richtig.' : 'Noch nicht alles richtig.' + (erg.includes('leer') ? ' Gelbe Felder fehlen noch.' : '');
       });

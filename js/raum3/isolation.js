@@ -106,7 +106,7 @@ function male(svg, sk, kaputt, z, werte) {
 
 // Bedienung einer Schaubildseite. ab = Platz in stand().gespielt, seite = Nummer der Seite
 function spiele(h, sk, ab, seite) {
-  const { el, uhren, stand, speichere } = h, werte = stand().geloest > seite;
+  const { el, uhren, stand, speichere } = h, werte = stand().geloest[seite];
   const freigeben = () => { const g = stand().gespielt; h.freigeben([g[ab], g[ab + 1]]); };
   el.querySelectorAll('[data-bild]').forEach((b, k) => {
     const kaputt = k === 1, svg = b.querySelector('svg'), sagt = b.querySelector('.sagt'), hebel = svg.querySelector('[data-t="rcd"]');
@@ -173,7 +173,7 @@ const lueckentext = ({ feld }) => `<div class="text">
   <p>Die Endstufe hat Schutzklasse I. Der Strom floss vom Außenleiter durch die Schadstelle auf das Metallgehäuse und von dort über den ${feld('l4')} ab. Die alte Steckdose hatte keinen ${feld('l5')}, der das bemerkt hätte. Für den Leitungsschutzschalter war der Fehlerstrom ${feld('l6')}.</p>
   <p>Der Lautsprecher hat Schutzklasse II und keinen Schutzleiter. Feuchtigkeit und Schmutz haben im Gerät eine leitende Verbindung zwischen Außenleiter und ${feld('l7')} gebildet. Der RCD im Verteiler hat nicht ausgelöst, weil ${feld('l8')}.</p>
   <p>An den Schadstellen entstand durch den Strom so viel ${feld('l9')}, dass es gebrannt hat. Vor dem Löschen musst du ${feld('l10')}, sonst entzündet sich das Gerät wieder.</p>
-  <p>Die Prüfung nach DIN VDE 0701/0702 hätte beide Schäden gezeigt. Bei der Isolationsmessung wäre der Messwert ${feld('l11')} gewesen.</p></div>`;
+  <p>Die Prüfung nach DIN VDE 0701/0702 hätte beide Schäden gezeigt. Bei der passenden Messung wäre der Messwert ${feld('l11')} gewesen.</p></div>`;
 
 const bildSeite = (sk) => ({ zeile, stand }) => {
   const g = stand().gespielt, ab = sk === 1 ? 0 : 2, zu = (x) => x ? '' : ' disabled';
@@ -251,8 +251,8 @@ window.LF2.r3.isolation = baue({
     { titel: 'Welche Messung hätte die Brände verhindert?', kurz: 'Messung', zaehler: 'messung', felder: [], messung: {
       richtig: [1, 5], text: 'Die Endstufe hat Schutzklasse I, der Lautsprecher hat Schutzklasse II.<b class="tu">Klicke im Ablaufdiagramm für jedes der beiden Geräte die passende Messung an.</b>',
       binde: 'Der Isolationswiderstand zeigt, wie gut die spannungsführenden Teile gegen Gehäuse und berührbares Metall isoliert sind. Bei beiden Geräten wäre der Messwert viel zu klein gewesen. Sie wären durchgefallen und nicht mehr benutzt worden.' } },
-    { titel: 'Schutzklasse I: die Endstufe', kurz: 'SK I', zaehler: 'sk1', felder: mit('e'), html: bildSeite(1), start: (h) => spiele(h, 1, 0, 2), muster: (s) => { s.gespielt[0] = s.gespielt[1] = true; } },
-    { titel: 'Schutzklasse II: der Lautsprecher', kurz: 'SK II', zaehler: 'sk2', felder: mit('z'), html: bildSeite(2), start: (h) => spiele(h, 2, 2, 3), muster: (s) => { s.gespielt[2] = s.gespielt[3] = true; } },
+    { titel: 'Schutzklasse I: die Endstufe', kurz: 'SK I', zaehler: 'sk1', felder: mit('e'), html: bildSeite(1), gespielt: [0, 1], start: (h) => spiele(h, 1, 0, 2), muster: (s) => { s.gespielt[0] = s.gespielt[1] = true; } },
+    { titel: 'Schutzklasse II: der Lautsprecher', kurz: 'SK II', zaehler: 'sk2', felder: mit('z'), html: bildSeite(2), gespielt: [2, 3], start: (h) => spiele(h, 2, 2, 3), muster: (s) => { s.gespielt[2] = s.gespielt[3] = true; } },
     { titel: 'Weiter gedacht', kurz: 'Vergleich', zaehler: 'vertiefung', felder: mit('t', 'v'), html: vertiefung, start: (h, fertig) => { if (fertig) fazit(h); } },
   ],
 });

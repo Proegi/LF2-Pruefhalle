@@ -93,9 +93,9 @@ function aufbauen(ctx) {
     setze(text);
     return { setze };
   }
-  // Podest mit Klemmbrett, fährt nach dem ersten Unfall aus dem Boden
+  // Podest mit Klemmbrett, fährt nach dem ersten Unfall aus dem Boden, weg() beim Neustart der Station
   function podest(ort, aktiv, aktion) {
-    const g = gruppe(ort.x, 0, ort.z); g.visible = false;
+    const g = gruppe(ort.x, 0, ort.z); g.visible = false; let sperre = null;
     teil(0.6, 1.0, 0.4, 0x6b4a2b, 0, 0, 0, g);
     teil(0.7, 0.04, 0.5, 0x8a6236, 0, 1.0, 0, g).rotation.x = 0.3;
     teil(0.4, 0.01, 0.32, 0xffffff, 0, 1.04, 0.02, g).rotation.x = 0.3;
@@ -103,9 +103,9 @@ function aufbauen(ctx) {
     return { zeige(dauer) {
       if (g.visible) return;
       g.visible = true;
-      ctx.sperre(ort.x - 0.3, ort.z - 0.2, ort.x + 0.3, ort.z + 0.2, 1.04);
+      sperre = ctx.sperre(ort.x - 0.3, ort.z - 0.2, ort.x + 0.3, ort.z + 0.2, 1.04);
       tween(dauer, p => { g.position.y = -1.3 * (1 - p) ** 2; });
-    } };
+    }, weg() { g.visible = false; sperre?.aufheben(); sperre = null; } };
   }
   // Startknopf einer Station, blinkt solange er etwas bewirkt
   function knopf(ort, aktiv, aktion) {
@@ -298,7 +298,7 @@ function aufbauen(ctx) {
     });
   }
   function oeffne(beimSchliessen) {
-    R3.schutzleiter.oeffne(ctx, { beimSchliessen, neustart: () => { if (da) stelleAuf(true); else starte(); } });
+    R3.schutzleiter.oeffne(ctx, { beimSchliessen, neustart: () => { da = false; stelleAuf(false); lampe.visible = leitung.visible = false; pult.weg(); } });
   }
 
   knopf(KNOPF, () => !da && !laeuft, starte);
