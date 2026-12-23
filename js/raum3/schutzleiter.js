@@ -12,7 +12,6 @@ const FELDER = {
   l4: { o: ['0 V', '12 V', '50 V', '230 V'], r: 3 },
   l5: { o: ['Neutralleiter', 'Schutzleiter', 'Außenleiter'], r: 1 },
   l6: { o: ['unterbrochen oder zu hochohmig', 'überlastet oder zu heiß', 'zu kurz oder zu niederohmig'], r: 0 },
-  l7: { o: ['leiten den Strom zur Erde', 'isolieren', 'dämpfen den Stromschlag'], r: 1 },
   l8: { o: ['Schutzleiter', 'Gehäuse', 'Neutralleiter'], r: 2 },
   l9: { o: ['praktisch gleich groß', 'sehr unterschiedlich', 'beide null'], r: 0 },
   l10: { o: ['zu gut leitete', 'nicht ausreichend durchgängig war', 'den ganzen Strom zum RCD zurückführte'], r: 1 },
@@ -265,8 +264,8 @@ function koerperstrom(ziel) {
 
 const lueckentext = ({ feld }) => `<div class="text">${schaubild(true, true)}
       <p>Du hast beim Einleuchten das Gehäuse des Scheinwerfers angefasst und einen ${feld('l1')} bekommen. Im Scheinwerfer berührte nämlich der ${feld('l2')} das Metallgehäuse. Das nennt man einen ${feld('l3')}. Zwischen Gehäuse und Erde lagen dadurch bis zu ${feld('l4')} an.</p>
-      <p>Eigentlich soll der Fehlerstrom in so einem Fall sofort über den ${feld('l5')} abfließen. Der war aber ${feld('l6')}. Über das Case konnte auch nichts abfließen, denn seine Gummifüße ${feld('l7')}.</p>
-      <p>Der RCD vergleicht den Strom im Außenleiter mit dem Strom im ${feld('l8')}. Bis zu deiner Berührung waren beide ${feld('l9')}, weil der Schutzleiter ${feld('l10')} und so kaum Strom zur Erde abfließen konnte. Der RCD hat den Fehler also nicht bemerkt.</p>
+      <p>Eigentlich soll der Fehlerstrom in so einem Fall sofort über den ${feld('l5')} abfließen. Der war aber ${feld('l6')}.</p>
+      <p>Der RCD vergleicht den Strom im Außenleiter mit dem Strom im ${feld('l8')}. Bis zu deiner Berührung waren beide ${feld('l9')}. Weil der Schutzleiter ${feld('l10')} und so kaum Strom zur Erde abfließen konnte, hat der RCD den Fehler nicht bemerkt.</p>
       <p>Dann hast du das Gehäuse angefasst. Der Strom floss ${feld('l11')} und über den Hallenboden zur Erde. Erst jetzt hat der RCD abgeschaltet. Er verhindert den Stromschlag in diesem Fall nicht, ${feld('l12')}.</p>
       <p>Bei der Prüfung nach DIN VDE 0701/0702 wäre der Defekt aufgefallen. Dabei wird auch die Verbindung ${feld('l13')} gemessen. Hier wäre der Messwert ${feld('l14')} gewesen. Ein solches Gerät ${feld('l15')}.</p></div>`;
 const stromweg = ({ feld, zeile, freitext, stand }) => { const g = stand().gespielt, zu = (x) => x ? '' : ' disabled'; return `<div class="paar">
