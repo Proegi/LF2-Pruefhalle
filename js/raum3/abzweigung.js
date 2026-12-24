@@ -4,30 +4,28 @@
 // fällt erst beim Schutzleiterstrom unter Netzspannung auf. Danach Merkmale und Geräte einordnen.
 // Das Startrelais ist zweipolig gezeichnet. Bei einem einpoligen käme die Prüfspannung über den Neutralleiter hinter das Relais.
 
-const { einordnen, T, ROT } = window.LF2.r3.fenster;
+const { bild, T, ROT } = window.LF2.r3.fenster;
 const GRUEN = '#2e7d32', AB = 4;      // AB = Platz in stand().gespielt
 
-// ---------- Geräte: [Name, Merkmal, 0 = Isolation messen | 1 = Abzweigung] ----------
+// ---------- Geräte: [Name, Erklärung beim Überfahren, 0 = Isolation messen | 1 = Abzweigung, Piktogramm] ----------
 const GERAETE = [
-  ['PAR-Scheinwerfer', 'Halogenlampe, kein Schalter, leuchtet sofort beim Einstecken', 0],
-  ['Waschmaschine', 'Ein-Taste springt nach dem Drücken zurück, Programm steht im Display', 1],
-  ['Tischkreissäge', 'grüner und roter Taster, läuft nach einem Stromausfall nicht von selbst wieder an', 1],
-  ['Kabeltrommel', 'Leitung mit Steckdosen, kein Schalter', 0],
-  ['Hazer', 'Soft-Touch-Taster, Bereitschaftsanzeige leuchtet nach dem Einstecken', 1],
-  ['Wasserkocher', 'Hebel bleibt unten, auch wenn der Stecker gezogen ist', 0],
-  ['Laptop-Netzteil', 'kein Schalter, arbeitet sofort nach dem Einstecken', 0],
-  ['Kettenzug', 'Handsteuerung mit Tastern, der Motor wird über ein Schütz geschaltet', 1],
-  ['Aktivlautsprecher', 'Kippschalter an der Rückseite, rastet ein', 0],
-  ['Mikrowelle', 'Folientasten, die Uhr im Display läuft nach dem Einstecken', 1],
+  ['Hazer', 'Soft-Touch-Taster, die Bereitschaftsanzeige leuchtet nach dem Einstecken.', 1, '<path d="M6 32H42V54H6ZM42 38H50V47H42M14 40H24M22 24q5-6 0-13M34 24q5-6 0-13M47 28q5-6 0-13"/>'],
+  ['PAR-Scheinwerfer', 'Halogenlampe ohne Schalter, leuchtet sofort beim Einstecken.', 0, '<path d="M8 24H28L38 16V48L28 40H8ZM18 40V54M10 54H26M45 24L55 19M46 32H58M45 40L55 45"/>'],
+  ['Waschmaschine', 'Die Ein-Taste springt nach dem Drücken zurück, das Programm steht im Display.', 1, '<path d="M12 5H52V59H12ZM12 18H52M18 12H28M44 12H46"/><circle cx="32" cy="38" r="13"/>'],
+  ['Kabeltrommel', 'Leitung mit Steckdosen, kein Schalter.', 0, '<circle cx="32" cy="28" r="21"/><circle cx="32" cy="28" r="8"/><path d="M17 44L10 59H54L47 44"/>'],
+  ['Analoges Mischpult', 'Kippschalter an der Rückseite, er rastet ein.', 0, '<path d="M8 8H56V56H8ZM20 16V48M32 16V48M44 16V48M15 38H25M27 24H37M39 32H49"/>'],
+  ['Kettenzug', 'Handsteuerung mit Tastern. Der Motor wird über ein Schütz geschaltet.', 1, '<path d="M14 8H50V26H14ZM32 8V2M32 46v3a6 6 0 1 1-7 6"/><path d="M32 28V46" stroke-dasharray="1 6"/>'],
+  ['Aktivlautsprecher', 'Kippschalter an der Rückseite, er rastet ein.', 0, '<path d="M15 4H49V60H15Z"/><circle cx="32" cy="18" r="6"/><circle cx="32" cy="42" r="12"/>'],
+  ['Mikrowelle', 'Folientasten, die Uhr im Display läuft nach dem Einstecken.', 1, '<path d="M4 14H60V50H4ZM10 21H42V43H10ZM48 22H54M48 30H54M48 38H54"/>'],
+  ['Projektor', 'Ein-Taste mit Bereitschaftslicht, startet auch über die Fernbedienung.', 1, '<path d="M5 20H59V46H5ZM12 28H26M12 36H26M14 46V52M50 46V52"/><circle cx="43" cy="33" r="8"/>'],
+  ['Wasserkocher', 'Der Hebel bleibt unten, auch wenn der Stecker gezogen ist.', 0, '<path d="M17 16H42L46 56H13ZM42 21H55V45H45M24 16V9H35V16M17 21L8 25"/>'],
 ];
-const WAHL = ['Isolation messen', 'Abzweigung (1): Strom messen'];
+const WEGE = [['Isolation messen', 'Isolationswiderstand'], ['Abzweigung (1) nehmen', 'Schutzleiter- oder Differenzstrom']];
 const FELDER = {
   a1: { o: ['Der Fehler ist dafür zu klein.', 'Die Prüfspannung kommt nur bis zum offenen Startrelais.', 'Das Prüfgerät ist defekt.'], r: 1 },
   a2: { o: ['erst mit Netzspannung und eingeschaltetem Gerät', 'sobald das Prüfgerät 500 V anlegt', 'wenn der Schutzleiter angeschlossen ist'], r: 0 },
-  a3: { o: ['den Schutzleiterwiderstand', 'den Ersatzableitstrom', 'den Schutzleiter- oder Differenzstrom'], r: 2 },
-  a4: { o: ['Er gilt nur für Schutzklasse II.', 'Auch dabei liegt keine Netzspannung an.', 'Er hat keinen Grenzwert.'], r: 1 },
 };
-GERAETE.forEach(([, , r], i) => { FELDER['b' + i] = { o: WAHL, r }; });
+GERAETE.forEach(([, , r], i) => { FELDER['b' + i] = { o: WEGE.map(w => w[0]), r }; });
 
 // ---------- Schaubild ----------
 const WEG = {
@@ -62,7 +60,7 @@ const plan = () => `<svg data-plan viewBox="40 560 955 900" role="img" aria-labe
 function male(el, modus, wege = [modus]) {
   const svg = el.querySelector('[data-relais]'), t = (n) => svg.querySelector(`[data-t="${n}"]`), zu = modus === 'strom', iso = modus === 'iso', netz = zu || modus === 'bereit';
   svg.querySelectorAll('[data-kontakt]').forEach(k => k.setAttribute('transform', `rotate(${zu ? 0 : 28} 584 ${k.dataset.kontakt})`));
-  t('wert').textContent = iso ? '185 MΩ' : zu ? '9,2 mA' : '';
+  t('wert').textContent = iso ? '185 MΩ' : zu ? '9,2 mA' : netz ? '0,0 mA' : '';
   [t('p1').textContent, t('p2').textContent, t('p3').textContent] = iso ? ['500 V', 'Gleich-', 'spannung'] : netz ? ['230 V', 'Netz-', 'spannung'] : ['', '', ''];
   t('bruecke').style.display = iso ? '' : 'none';
   t('glut').setAttribute('stroke', zu ? '#ff7043' : '#8b96a1');
@@ -71,44 +69,93 @@ function male(el, modus, wege = [modus]) {
   el.querySelectorAll('[data-w]').forEach(w => { w.style.display = wege.includes(w.dataset.w) ? '' : 'none'; });
 }
 
+// Entscheidungsbaum: Lässt sich das Gerät ohne Netzspannung einschalten?
+function baum() {
+  const kasten = (x, y, w, h, farbe, zeilen, schrift = '#fff', extra = '') => `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" fill="${farbe}"${extra}/>` + zeilen.map((t, i) => `<text x="${x}" y="${y + 7 + (i - (zeilen.length - 1) / 2) * 24}" text-anchor="middle" fill="${schrift}" font-size="${i && schrift === '#fff' ? 17 : 19}"${i ? '' : ' font-weight="600"'}>${t}</text>`).join('');
+  const pfeil = (d, spitze, x, y, t, strich = '') => `<path d="${d}" fill="none" stroke="${T}" stroke-width="3"${strich}/><path d="M${spitze}Z" fill="${T}"/><text x="${x}" y="${y}" font-size="19" font-weight="600" fill="${T}">${t}</text>`;
+  return `<svg class="baum" viewBox="0 0 1000 420" role="img" aria-label="Entscheidungsbaum: Ohne Schalter oder mit einrastendem Schalter Isolation messen, sonst Abzweigung 1 nehmen, im Zweifel in die Betriebsanleitung schauen">
+    ${pfeil('M300 40H150V274', '142 270h16l-8 14', 162, 90, 'nein')}${pfeil('M520 70V126', '512 122h16l-8 14', 532, 108, 'ja')}
+    ${pfeil('M400 216V274', '392 270h16l-8 14', 412, 254, 'ja')}${pfeil('M640 216V274', '632 270h16l-8 14', 652, 254, 'nein')}${pfeil('M720 176H798', '796 168v16l14 -8', 726, 164, 'unsicher', ' stroke-dasharray="7 6"')}
+    ${kasten(520, 40, 440, 60, '#004993', ['Hat das Gerät einen Schalter oder Taster?'])}
+    ${kasten(520, 176, 400, 80, '#004993', ['Bleibt er in seiner Stellung,', 'auch wenn der Stecker gezogen ist?'])}
+    ${kasten(904, 176, 184, 80, '#eef1f4', ['Schau in die', 'Betriebsanleitung'], T)}
+    ${kasten(260, 325, 460, 80, GRUEN, ['Isolation messen', 'Die Prüfspannung erreicht alle Teile.'])}
+    ${kasten(760, 325, 460, 80, ROT, ['Abzweigung (1) nehmen', 'Ein Relais oder Schütz braucht Netzspannung.'])}
+    <g font-size="17" fill="${T}" text-anchor="middle"><text x="760" y="390">Daran erkennst du es: Taster springt zurück, Touchfeld,</text><text x="760" y="412">Bereitschaftsanzeige, nach einem Stromausfall bleibt es aus</text></g></svg>`;
+}
+
 // ---------- Seite ----------
-const html = (h) => {
-  const { zeile } = h, s = h.stand();
-  return `<div class="abschnitt"><p>Im Ablaufdiagramm zweigt vor dem Isolationswiderstand ein Weg ab, markiert mit der Zahl 1. Er führt an der Isolationsmessung vorbei direkt zur Strommessung. Wozu er da ist, siehst du an diesem Kaffeevollautomaten mit Schutzklasse I. Seine Heizung wird über ein Startrelais eingeschaltet.</p></div>
-  <div class="paar abzweig"><div>${schaubild()}<div class="tun"><button data-iso>Isolation messen</button><button data-strom>Schutzleiterstrom messen</button></div><p class="sagt" role="status"></p></div><div>${plan()}</div></div>
-  <fieldset data-aufg="0" class="fragen"${s.gespielt[AB] ? '' : ' disabled'}>${zeile('', 'a1', 'Warum zeigt die Isolationsmessung trotz Fehler einen guten Wert?')}${zeile('', 'a2', 'Wann schließt das Startrelais?')}${zeile('', 'a3', 'Was misst du auf dem Weg der Abzweigung?')}${zeile('', 'a4', 'Warum hilft der Ersatzableitstrom hier nicht weiter?')}</fieldset>
-  <div class="abschnitt" style="margin-top:34px"><h3>Woran erkennst du solche Geräte?</h3>
-    <p>Überlege, ob sich das Gerät auch ohne Netzspannung einschalten lässt.</p>
-    <p>Ja: Es hat keinen Schalter oder einen mechanischen Schalter, der einrastet und in seiner Stellung bleibt. Die Prüfspannung erreicht dann alle Teile, die im Betrieb unter Netzspannung stehen. Du kannst die Isolation messen.</p>
-    <p>Nein: Es hat Taster, die zurückspringen, ein Touchfeld, ein Display oder eine Bereitschaftsanzeige. Auch Geräte, die nach einem Stromausfall ausgeschaltet bleiben, gehören dazu. Im Inneren schaltet dann ein Relais oder Schütz, das Netzspannung braucht. Nimm die Abzweigung.</p>
-    <p>Bist du unsicher, schau in die Betriebsanleitung.</p></div>
-  <div class="abschnitt"><h3>Geräte einordnen</h3><p><b class="tu">Kreuze für jedes Gerät an, welchen Weg du im Ablaufdiagramm nimmst.</b></p>
-    ${einordnen.html(h, 'b', ['Gerät', ...WAHL], GERAETE)}</div>`;
+const html = ({ zeile, stand }) => {
+  const s = stand(), wo = (i) => s.werte['b' + i] ?? '';
+  const karten = (platz) => GERAETE.map(([name, tipp, , d], i) => String(wo(i)) !== platz ? '' : `<div class="geraet" data-f="b${i}" tabindex="0" role="button" aria-label="${name}. ${tipp}">${bild(d)}${name}<span class="tipp">${tipp}</span></div>`).join('');
+  return `<div class="abschnitt"><p>Im Ablaufdiagramm zweigt vor dem Isolationswiderstand ein Weg ab, markiert mit der Zahl 1. Er führt an der Isolationsmessung vorbei direkt zur Messung von Schutzleiterstrom oder Differenzstrom. Wozu er da ist, siehst du an diesem Kaffeevollautomaten mit Schutzklasse I. Seine Heizung wird über ein Startrelais eingeschaltet.</p></div>
+  <div class="paar abzweig"><div>${schaubild()}<div class="tun"><button data-iso>Isolation messen</button><button data-strom>Schutzleiterstrom messen</button><button data-ein>Gerät einschalten</button></div><p class="sagt" role="status"></p></div><div>${plan()}</div></div>
+  <fieldset data-aufg="0" class="fragen"${s.gespielt[AB] ? '' : ' disabled'}>${zeile('', 'a1', 'Warum zeigt die Isolationsmessung trotz Fehler einen guten Wert?')}${zeile('', 'a2', 'Wann schließt das Startrelais?')}</fieldset>
+  <div class="abschnitt" style="margin-top:34px"><h3>Woran erkennst du solche Geräte?</h3>${baum()}</div>
+  <div class="abschnitt"><h3>Geräte einordnen</h3><p style="margin:0"><b class="tu">Ziehe jedes Gerät in die passende Spalte.</b></p>
+    <div class="vorrat" data-zone="">${karten('')}</div>
+    <div class="zonen">${WEGE.map(([t, u], k) => `<div data-zone="${k}"><strong>${t}</strong>${u}<div class="platz">${karten(String(k))}</div></div>`).join('')}</div></div>`;
 };
 
 function start(h) {
-  const { el, uhren, stand, speichere } = h, iso = el.querySelector('[data-iso]'), strom = el.querySelector('[data-strom]'), sagt = el.querySelector('.sagt');
-  const getan = new Set(); let uhr = null;
+  const { el, stand, speichere } = h, q = (s) => el.querySelector(s), iso = q('[data-iso]'), strom = q('[data-strom]'), ein = q('[data-ein]'), sagt = q('.sagt');
+  const getan = new Set();
   const zeige = (modus, text, tu = '') => {
-    male(el, modus); sagt.innerHTML = text + (tu && `<b class="tu">${tu}</b>`);
+    male(el, modus, modus === 'bereit' ? ['strom'] : [modus]); sagt.innerHTML = text + (tu && `<b class="tu">${tu}</b>`);
     const fertig = stand().gespielt[AB];
+    strom.disabled = !fertig && !getan.has('iso'); ein.disabled = modus !== 'bereit';
     iso.classList.toggle('blinkt', !fertig && !getan.has('iso'));
-    strom.classList.toggle('blinkt', !fertig && getan.has('iso') && !getan.has('strom') && modus !== 'bereit');
-    strom.disabled = modus === 'bereit' || (!fertig && !getan.has('iso'));
+    strom.classList.toggle('blinkt', !fertig && modus === 'iso');
+    ein.classList.toggle('blinkt', modus === 'bereit');
     h.freigeben([!!fertig]);
   };
-  const erledigt = (was) => { getan.add(was); if (getan.size === 2) { const s = stand(); s.gespielt[AB] = true; speichere(s); } };
   iso.onclick = () => {
-    clearTimeout(uhr); erledigt('iso');
-    zeige('iso', 'Das Prüfgerät zeigt einen sehr guten Wert. Die 500 V kommen aber nur bis zum Startrelais. Es ist offen, weil die Steuerung ohne Netzspannung nicht arbeitet. Den Fehler dahinter hat das Prüfgerät nicht gesehen.', getan.has('strom') ? '' : 'Miss jetzt den Schutzleiterstrom.');
+    getan.add('iso');
+    zeige('iso', 'Das Prüfgerät zeigt einen sehr guten Wert. Die 500 V kommen aber nur bis zum Startrelais. Es ist offen, weil die Steuerung ohne Netzspannung nicht arbeitet. Den Fehler dahinter hat das Prüfgerät nicht gesehen.', 'Miss jetzt den Schutzleiterstrom.');
   };
-  strom.onclick = () => {
-    clearTimeout(uhr); zeige('bereit', 'Das Gerät liegt jetzt an Netzspannung. Die Steuerung arbeitet und schaltet gleich das Startrelais ein.');
-    uhr = setTimeout(() => { erledigt('strom'); zeige('strom', 'Das Startrelais ist geschlossen, die Heizung läuft. Durch den Isolationsfehler fließen 9,2 mA über den Schutzleiter ab. Erlaubt sind weniger als 3,5 mA. Das Gerät fällt durch.'); }, 1500);
-    uhren.push(uhr);
+  strom.onclick = () => zeige('bereit', 'Der Kaffeevollautomat bekommt jetzt 230 V Netzspannung. Damit wird die Steuerung versorgt. Eingeschaltet ist er noch nicht, deshalb ist das Startrelais offen und die Heizung ohne Spannung. Auch an der Schadstelle liegt noch keine Spannung an. Das Prüfgerät zeigt 0,0 mA.', 'Schalte das Gerät ein.');
+  ein.onclick = () => {
+    const s = stand(); s.gespielt[AB] = true; speichere(s);
+    zeige('strom', 'Die Steuerung lässt das Startrelais anziehen, beide Kontakte schließen. Jetzt liegt die Netzspannung an der Heizung und an der Schadstelle. Dort fließen 9,2 mA vom Außenleiter auf das Gehäuse und durch den Schutzleiter zurück. Erlaubt sind weniger als 3,5 mA. Das Gerät fällt durch.');
   };
   zeige('aus', 'Hinter dem Startrelais ist die Isolierung beschädigt.', 'Miss die Isolation und beobachte, wie weit die Prüfspannung kommt.');
-  einordnen.start(h);
+  ziehen(h);
+}
+
+// Geräte ziehen (Maus, Finger, Stift). Ohne Ziehen: Gerät anklicken, dann die Spalte anklicken (auch mit Tab und Enter, 1, 2, 0)
+function ziehen({ el, stand }) {
+  const zonen = [...el.querySelectorAll('[data-zone]')], karten = [...el.querySelectorAll('.geraet')];
+  let gewaehlt = null;
+  const waehle = (k) => { gewaehlt = k; karten.forEach(x => x.classList.toggle('gewaehlt', x === k)); };
+  const lege = (k, zone) => {
+    (zone.querySelector('.platz') || zone).appendChild(k);
+    k.value = zone.dataset.zone; k.dispatchEvent(new Event('change')); waehle(null);
+  };
+  const zoneBei = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-zone]');
+  karten.forEach(k => {
+    k.value = stand().werte[k.dataset.f] ?? '';
+    let von = null;
+    k.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); von = { x: e.clientX, y: e.clientY, zieht: false }; k.setPointerCapture(e.pointerId); };
+    k.onpointermove = (e) => {
+      if (!von) return;
+      const dx = e.clientX - von.x, dy = e.clientY - von.y;
+      if (!von.zieht && Math.hypot(dx, dy) < 6) return;
+      von.zieht = true; k.classList.add('zieht'); k.style.transform = `translate(${dx}px,${dy}px)`;
+      const ziel = zoneBei(e); zonen.forEach(z => z.classList.toggle('ziel', z === ziel));
+    };
+    const ende = (e, ablegen) => {
+      if (!von) return;
+      const zog = von.zieht, ziel = zog && ablegen ? zoneBei(e) : null;
+      von = null; k.classList.remove('zieht'); k.style.transform = ''; zonen.forEach(z => z.classList.remove('ziel'));
+      if (ziel) lege(k, ziel); else if (!zog && ablegen) waehle(gewaehlt === k ? null : k);
+    };
+    k.onpointerup = (e) => ende(e, true); k.onpointercancel = (e) => ende(e, false);
+    k.onkeydown = (e) => {
+      const z = { 0: '', 1: '0', 2: '1' }[e.key];
+      if (z !== undefined) { lege(k, zonen.find(x => x.dataset.zone === z)); k.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehle(gewaehlt === k ? null : k); }
+    };
+  });
+  zonen.forEach(z => { z.onclick = (e) => { if (gewaehlt && !e.target.closest('.geraet')) lege(gewaehlt, z); }; });
 }
 
 window.LF2.r3.abzweigung = {

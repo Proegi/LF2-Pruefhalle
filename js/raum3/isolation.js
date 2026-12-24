@@ -1,10 +1,10 @@
 (() => {
 // Raum 3, Station Isolationswiderstand: Fenster nach den beiden Bränden mit den Seiten
 // 1 Lückentext, 2 Messung im Ablaufdiagramm (SK I und SK II), 3 Schaubild SK I (Endstufe), 4 Schaubild SK II (Lautsprecher),
-// 5 Vertiefung: Wann brennt es, Schutzklassen im Vergleich, Handleuchte, Freitext, 6 Abzweigung (1) im Ablaufdiagramm.
+// 5 Vertiefung: Wann brennt es, Quiz zur Wärme, Schutzklassen im Vergleich, Freitext, 6 Abzweigung (1) im Ablaufdiagramm.
 // Zahlen: 230 V / 800 Ω = 0,29 A, 66 W an der Schadstelle. 30-mA-RCD: höchstens 230 V * 30 mA = 6,9 W. 60 W = üblicher Richtwert für Brandgefahr.
 
-const { baue, nr, T, ROT } = window.LF2.r3.fenster;
+const { baue, nr, bild, T, ROT } = window.LF2.r3.fenster;
 const ABZWEIGUNG = window.LF2.r3.abzweigung;     // letzte Seite: js/raum3/abzweigung.js
 
 // ---------- Felder ----------
@@ -42,9 +42,6 @@ const FELDER = {
   t1: { wert: 0.23, tol: 0.003, e: 'mA' }, t7: { wert: 0.0529, tol: 0.0011, e: 'W' },
   t5: { wert: 287.5, tol: 3, e: 'mA' }, t2: { wert: 66.1, tol: 0.8, e: 'W' },
   t3: { wert: 6.9, tol: 0.05, e: 'W' },
-  // Handleuchte mit 24 V: 0,25 MΩ und 800 Ω
-  t8: { wert: 0.096, tol: 0.0045, e: 'mA' }, t9: { wert: 0.0023, tol: 0.00021, e: 'W' },
-  t10: { wert: 30, tol: 0.3, e: 'mA' }, t11: { wert: 0.72, tol: 0.01, e: 'W' },
   v1: { o: SCHUTZ, r: 1 }, v2: { o: SCHUTZ, r: 2 }, v3: { o: SCHUTZ, r: 0 },
   v4: { o: GRENZEN, r: 1 }, v5: { o: GRENZEN, r: 2 }, v6: { o: GRENZEN, r: 0 },
   v7: { o: ['die zusätzliche Isolierung', 'der Schutzleiter mit der Abschaltung', 'nichts mehr'], r: 1 },
@@ -225,18 +222,57 @@ const SYMBOL = {
   II: zeichen('<path d="M4 4H44V44H4ZM13 13H35V35H13Z"/>', 'Schutzklasse II'),
   III: zeichen('<path d="M24 3L45 24L24 45L3 24ZM17 16V32M24 16V32M31 16V32"/>', 'Schutzklasse III'),
 };
-const vertiefung = ({ feld, freitext, stand }) => {
-  const fertig = !!stand().geloest[4];
+// Quiz zu den 66 W: [Name, Piktogramm, Hinweis], ohne Hinweis = richtig. Zählt nirgends mit.
+const WAERMER = 'Zu kalt. ', KAELTER = 'Zu heiß. ';
+const QUELLEN = [
+  ['Toaster', '<path d="M8 24H56V52H8ZM18 24V12H46V24M56 34H61M16 52V57M48 52V57"/>', KAELTER + 'Ein Toaster hat rund 900 W. Such etwas Kälteres.'],
+  ['LED-Lampe', '<path d="M22 42C12 32 14 8 32 8S52 32 42 42V47H22ZM24 53H40M28 59H36"/>', WAERMER + 'Eine LED-Lampe hat nur etwa 8 W. Such etwas Wärmeres.'],
+  ['Bügeleisen', '<path d="M5 50H59L55 32H34C18 32 8 40 5 50ZM27 32V18H51V32"/>', KAELTER + 'Ein Bügeleisen hat rund 2400 W. Such etwas Kälteres.'],
+  ['Lötkolben', '<path d="M5 59L21 43M19 39L25 45L41 29L35 23ZM34 20L44 30L60 14L50 4Z"/>'],
+  ['Heizlüfter', '<path d="M9 10H55V50H9ZM18 50V57M46 50V57M32 18V42M20 30H44"/><circle cx="32" cy="30" r="13"/>', KAELTER + 'Ein Heizlüfter hat rund 2000 W. Such etwas Kälteres.'],
+  ['Handy-Netzteil', '<path d="M17 24H47V56H17ZM25 24V11M39 24V11M27 47H37"/>', WAERMER + 'In einem Handy-Netzteil werden nur etwa 2 W zu Wärme. Such etwas Wärmeres.'],
+];
+const TABELLE = ['t4', 't6', 't1', 't7', 't5', 't2'];
+const tabelleFertig = (s) => !!s.extra.tabelle || !!s.geloest[4], quizFertig = (s) => (s.extra.quiz || []).some(i => !QUELLEN[i][2]);
+// Formeln erst nach einem Fehler, Text und Quiz erst nach der richtigen Tabelle
+function zeigeVergleich({ el, stand }) {
+  const s = stand(), tipps = s.extra.quiz || [], geloest = quizFertig(s), zeige = (q, x) => { el.querySelector(q).hidden = !x; };
+  zeige('[data-formel="tabelle"]', s.extra.formel); zeige('[data-formel="rcd"]', s.extra.formelRcd);
+  zeige('[data-nach]', tabelleFertig(s)); zeige('[data-loetkolben]', geloest);
+  el.querySelectorAll('[data-quelle]').forEach((b, i) => { b.disabled = geloest || tipps.includes(i); b.classList.toggle('weg', !!QUELLEN[i][2] && (geloest || tipps.includes(i))); b.classList.toggle('richtig', geloest && !QUELLEN[i][2]); });
+  el.querySelector('[data-hinweis]').textContent = geloest || !tipps.length ? '' : QUELLEN[tipps[tipps.length - 1]][2];
+}
+function vergleichGeprueft(h, erg) {
+  const s = h.stand(), t = TABELLE.map(id => erg[id]);
+  if (t.includes('falsch')) s.extra.formel = true;
+  if (t.every(r => r === 'ok')) s.extra.tabelle = true;
+  if (erg.t3 === 'falsch') s.extra.formelRcd = true;
+  h.speichere(s); zeigeVergleich(h);
+}
+function vergleichStart(h) {
+  const { el } = h;
+  el.querySelector('[data-tabelle]').onclick = () => {
+    if (!tabelleFertig(h.stand())) h.zaehle('tabelle');
+    const erg = h.pruefe(TABELLE), r = Object.values(erg);
+    vergleichGeprueft(h, erg);
+    el.querySelector('[data-tabstatus]').textContent = r.every(x => x === 'ok') ? 'Alles richtig.' : 'Noch nicht alles richtig.' + (r.includes('leer') ? ' Gelbe Felder fehlen noch.' : '');
+  };
+  el.querySelectorAll('[data-quelle]').forEach((b, i) => { b.onclick = () => { const s = h.stand(); s.extra.quiz = [...(s.extra.quiz || []), i]; h.speichere(s); zeigeVergleich(h); }; });
+  zeigeVergleich(h);
+}
+const vertiefung = ({ feld, freitext }) => {
   const reihe = (sk, geraet, a, b) => `<tr><td><span class="sk">${SYMBOL[sk]}Schutzklasse ${sk} (${geraet})</span></td><td>${feld(a)}</td><td>${feld(b)}</td></tr>`;
-  const rechne = (zeilen) => `<div class="kurve"><table class="klassen"><tr><th>Isolationswiderstand</th><th>Strom durch die Isolierung</th><th>Leistung an der Isolierung</th></tr>${zeilen.map(([r, i, p]) => `<tr><td>${r}</td><td>${feld(i)}</td><td>${feld(p)}</td></tr>`).join('')}</table></div>`;
-  return `<div class="abschnitt"><h3>Wann brennt es wirklich?</h3>
-    <p>Ein Gerät, das den Grenzwert knapp verfehlt, brennt nicht sofort. Dafür fließt viel zu wenig Strom. Gefährlich wird es, wenn die Isolierung immer weiter altert, feucht wird oder verkohlt. Als Richtwert gilt: Ab etwa 60 W an einer Stelle kann ein Brand entstehen.</p></div>
-  <div class="abschnitt"><p>Geräte mit unterschiedlich guter Isolierung liegen an 230 V. Bei der Endstufe war der Isolationswiderstand auf 800 Ω gesunken.<b class="tu">Berechne den Strom, der durch die Isolierung fließt.</b><b class="tu">Berechne dann die Leistung, die direkt an der Isolierung als Wärme frei wird.</b></p>
-    ${rechne([['2 MΩ', 't4', 't6'], ['1 MΩ', 't1', 't7'], ['800 Ω (Endstufe)', 't5', 't2']])}
-    <details><summary>Formel</summary>I = U / R, P = U² / R, 1 MΩ = 1 000 000 Ω, 1 A = 1000 mA</details>
-    <div data-fazit>${fertig ? '<p style="margin:16px 0 0;max-width:52em">Bei 1 MΩ entsteht ungefähr so viel Wärme wie an einer kleinen Kontroll-LED, bei 2 MΩ nur die Hälfte. An der Endstufe war es über tausendmal so viel. 66 W hat auch ein Lötkolben, dessen Spitze rund 400 °C heiß wird. An der Schadstelle steckt also ein Lötkolben mitten im Gerät, direkt an Staub und Kunststoff.</p>' : ''}</div></div>
+  return `<div class="abschnitt"><p>Geräte mit unterschiedlich guter Isolierung liegen an 230 V. Bei der Endstufe war der Isolationswiderstand auf 800 Ω gesunken.<b class="tu">Fülle die Tabelle aus.</b></p>
+    <div class="kurve"><table class="klassen"><tr><th>Isolationswiderstand</th><th>Strom durch die Isolierung</th><th>Leistung an der Isolierung</th></tr>${[['2 MΩ', 't4', 't6'], ['1 MΩ', 't1', 't7'], ['800 Ω (Endstufe)', 't5', 't2']].map(([r, i, l]) => `<tr><td>${r}</td><td>${feld(i)}</td><td>${feld(l)}</td></tr>`).join('')}</table></div>
+    <p style="margin:0">Als Richtwert gilt: Ab etwa 60 W an einer Stelle kann ein Brand entstehen.</p>
+    <div class="tun" style="align-items:center"><button data-tabelle>Tabelle prüfen</button><span data-tabstatus role="status"></span></div>
+    <p data-formel="tabelle" hidden style="margin:0">Formel: I = U / R, P = U² / R, 1 MΩ = 1 000 000 Ω, 1 A = 1000 mA</p>
+    <div data-nach hidden><p style="margin:16px 0 0;max-width:52em">Bei 1 MΩ entsteht ungefähr so viel Wärme wie an einer kleinen Kontroll-LED, bei 2 MΩ nur die Hälfte. An der Endstufe war es über tausendmal so viel.</p>
+      <div data-quiz><p style="margin:18px 0 0"><b class="tu">Rate, welche dieser Wärmequellen mit den 66 W an der Schadstelle vergleichbar ist.</b></p>
+        <div class="quellen">${QUELLEN.map(([name, d], i) => `<button data-quelle="${i}">${bild(d)}${name}</button>`).join('')}</div><p data-hinweis role="status" style="margin:0;min-height:1.6em;font-weight:600"></p></div>
+      <p data-loetkolben hidden style="margin:0;max-width:52em">66 W hat auch ein Lötkolben, dessen Spitze rund 400 °C heiß wird. An der Schadstelle steckt also ein Lötkolben mitten im Gerät, direkt an Staub und Kunststoff.</p></div></div>
   <div class="rechnung">
-    <div><div><p>Ein RCD löst spätestens bei 30 mA aus.<b class="tu">Berechne, wie viel Leistung an der Schadstelle dann höchstens entsteht.</b></p><details><summary>Formel</summary>P = U · I</details></div><div class="erg">P = ${feld('t3')}</div></div>
+    <div><div><p>Ein RCD muss spätestens bei 30 mA auslösen.<b class="tu">Berechne, wie viel Leistung an der Schadstelle dann höchstens entsteht.</b></p><p data-formel="rcd" hidden>Formel: P = U · I</p></div><div class="erg">P = ${feld('t3')}</div></div>
   </div>
   <div class="abschnitt"><h3>Die Schutzklassen im Vergleich</h3>
     <p>Zum Vergleich kommt eine Handleuchte mit 24 V dazu, sie hat Schutzklasse III.<b class="tu">Ordne Schutzmaßnahme und Grenzwert zu. Die Grenzwerte stehen im Ablaufdiagramm.</b></p>
@@ -248,26 +284,23 @@ const vertiefung = ({ feld, freitext, stand }) => {
   <div class="rechnung">
     <div><div><p>Als Modell kannst du dir die doppelte Isolierung wie zwei Widerstände in Reihe vorstellen: die Basisisolierung und die zusätzliche Isolierung mit je 1 MΩ.<b class="tu">Berechne den gesamten Isolationswiderstand.</b></p></div><div class="erg">R = ${feld('v9')}</div></div>
   </div>
-  <div class="abschnitt"><h3>Und bei der Handleuchte?</h3><p>Die Handleuchte läuft mit 24 V. Einmal ist ihre Isolierung noch gut, einmal hat sie den gleichen Schaden wie die Endstufe.<b class="tu">Berechne wieder den Strom und die Leistung und vergleiche mit den Werten bei 230 V.</b></p>
-    ${rechne([['0,25 MΩ', 't8', 't9'], ['800 Ω', 't10', 't11']])}
-    <details><summary>Formel</summary>I = U / R, P = U² / R, 0,25 MΩ = 250 000 Ω</details>
-    ${fertig ? '<p style="margin:16px 0 0;max-width:52em">Bei gleichem Schaden entsteht an der Handleuchte nur etwa ein Neunzigstel der Wärme. 0,72 W hat eine kleine LED-Taschenlampe. Von den 60 W, ab denen es brennen kann, ist das weit entfernt.</p>' : ''}</div>
   ${freitext('Erkläre in eigenen Worten <b>(ohne KI!)</b>, was der Isolationswiderstand R<sub>ISO</sub> ist.')}`;
 };
 
-// Version 2: Lückentext gekürzt, Seite Vergleich neu gerechnet, neue Frage beim Freitext
+// Version 2: Lückentext gekürzt, Seite Vergleich neu gerechnet, neue Frage beim Freitext.
+// Version 3: Handleuchte gestrichen, auf der Seite Abzweigung andere Fragen und Geräte.
 function migriere(alt, neu, merke) {
   const s = { ...neu, unfall: !!alt.unfall, war: !!alt.war };
-  if (alt.v !== 1) return s;
-  const { l2, l3, v10, frei, ...werte } = alt.werte || {}, g = Array.isArray(alt.geloest) ? alt.geloest : [];
-  if (v10) werte.t8 = v10;
-  if (frei) merke('');
-  return { ...s, seite: alt.seite || 0, geloest: [0, 1, 2, 3].map(i => !!g[i]), werte, gespielt: alt.gespielt || [], treffer: alt.treffer || [], sperreBis: alt.sperreBis || 0 };
+  if (alt.v !== 1 && alt.v !== 2) return s;
+  const werte = Object.fromEntries(Object.entries(alt.werte || {}).filter(([k]) => k === 'frei' ? alt.v === 2 : FELDER[k] && !/^b/.test(k)));
+  const g = Array.isArray(alt.geloest) ? alt.geloest : [];
+  if (alt.v === 1 && alt.werte?.frei) merke('');
+  return { ...s, seite: alt.seite || 0, geloest: [0, 1, 2, 3, 4].map(i => !!g[i] && (i < 4 || alt.v === 2)), werte, gespielt: alt.gespielt || [], treffer: alt.treffer || [], sperreBis: alt.sperreBis || 0 };
 }
 
 window.LF2.r3.isolation = baue({
-  id: 'isolation', titel: 'Isolationswiderstand', version: 2, migriere, felder: FELDER,
-  zaehler: { braende: 0, lueckentext: 0, messung: 0, sk1: 0, sk2: 0, vertiefung: 0, abzweigung: 0 }, unfallZaehler: 'braende',
+  id: 'isolation', titel: 'Isolationswiderstand', version: 3, migriere, felder: FELDER,
+  zaehler: { braende: 0, lueckentext: 0, messung: 0, sk1: 0, sk2: 0, tabelle: 0, vertiefung: 0, abzweigung: 0 }, unfallZaehler: 'braende',
   seiten: [
     { titel: 'Warum hat es gebrannt?', kurz: 'Brand', zaehler: 'lueckentext', felder: mit('l'), html: lueckentext },
     { titel: 'Welche Messung hätte die Brände verhindert?', kurz: 'Messung', zaehler: 'messung', felder: [], messung: {
@@ -275,7 +308,8 @@ window.LF2.r3.isolation = baue({
       binde: 'Der Isolationswiderstand zeigt, wie gut die spannungsführenden Teile gegen Gehäuse und berührbares Metall isoliert sind. Bei beiden Geräten wäre der Messwert viel zu klein gewesen. Sie wären durchgefallen und nicht mehr benutzt worden.' } },
     { titel: 'Schutzklasse I: die Endstufe', kurz: 'SK I', zaehler: 'sk1', felder: mit('e'), html: bildSeite(1), gespielt: [0, 1], start: (h) => spiele(h, 1, 0, 2), druck: druckbild(1, 0), muster: (s) => { s.gespielt[0] = s.gespielt[1] = true; } },
     { titel: 'Schutzklasse II: der Lautsprecher', kurz: 'SK II', zaehler: 'sk2', felder: mit('z'), html: bildSeite(2), gespielt: [2, 3], start: (h) => spiele(h, 2, 2, 3), druck: druckbild(2, 2), muster: (s) => { s.gespielt[2] = s.gespielt[3] = true; } },
-    { titel: 'Weiter gedacht', kurz: 'Vergleich', zaehler: 'vertiefung', felder: mit('t', 'v'), html: vertiefung },
+    { titel: 'Wie viel Wärme entsteht an der Isolierung?', kurz: 'Vergleich', zaehler: 'vertiefung', felder: mit('t', 'v'), html: vertiefung, start: vergleichStart, geprueft: vergleichGeprueft,
+      leeren: (s) => { s.extra = {}; }, muster: (s) => { s.extra.tabelle = true; }, druck: (h) => { zeigeVergleich(h); h.el.querySelector('[data-quiz]').remove(); } },
     ABZWEIGUNG.seite,
   ],
 });
