@@ -1,5 +1,5 @@
 (() => {
-// Raum 3: gemeinsames Aufgabenfenster der Stationen. baue(def) liefert { stand, unfall, oeffne, loesen }.
+// Raum 3: gemeinsames Aufgabenfenster der Stationen. baue(def) liefert { stand, unfall, oeffne, loesen, drucke }.
 // Gestaltung: flache Oberfläche im Stil der späten 2010er (blaue Kopfleiste mit Reitern, weiße Fläche, eckige Felder).
 //
 // def = {
@@ -17,6 +17,10 @@
 // Debug: dreimal kurz in die obere linke Ecke des Fensters klicken löst nur die aktuelle Seite.
 // Seite leeren: Eingaben der Seite weg, sie gilt wieder als ungelöst. Versuch neu starten: Spielstand der Station weg, neustart() räumt die Szene auf.
 
+// Druck: def.datei = Dateiname (sonst titel), seiten[].druck(h, fertig) stellt Schaubilder für den Ausdruck ein (läuft nach html(h)).
+
+// Texte im Fenster kopierbar. Für die High-Poly- bzw. Canva-Fassung wieder auf false stellen (Nutzerwunsch).
+const KOPIERBAR = true;
 const SPERRE = 15;                        // Sekunden nach einer falschen Messung
 const lesen = (k, std) => { try { return JSON.parse(localStorage.getItem('lf2spiel_' + k)) ?? std; } catch { return std; } };
 const schreiben = (k, v) => { try { localStorage.setItem('lf2spiel_' + k, JSON.stringify(v)); } catch {} };
@@ -46,7 +50,8 @@ const CSS = `
 #panel.sl-auf #panelInhalt{flex:1;min-height:0}
 #panel.sl-auf button.zu{position:absolute;top:14px;right:20px;z-index:4;float:none;background:transparent;padding:10px 12px}
 #panel.sl-auf button.zu:hover{background:#ffffff26}
-.sl{position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;-webkit-user-select:none;user-select:none;font-size:17px;line-height:1.55}
+.sl{position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;font-size:17px;line-height:1.55}
+.sl.gesperrt{-webkit-user-select:none;user-select:none}
 .sl header{background:#004993;color:#fff;flex:none}
 .sl header p{margin:0;padding:20px 40px 12px;font-size:22px;font-weight:600}
 .sl nav{display:flex;padding:0 28px;overflow-x:auto}
@@ -157,14 +162,78 @@ const CSS = `
 .sl [data-t="feuer"] path:nth-child(2n){animation-duration:.31s}
 @keyframes slflamme{from{transform:scale(.88,.82) skewX(-5deg)}to{transform:scale(1.06,1.12) skewX(5deg)}}
 .sl .misst{fill:none;stroke:#00e5b0;stroke-width:8;stroke-dasharray:1 15;stroke-linecap:round;animation:slfluss .9s linear infinite}
+.sl .puls{animation:slpuls 1.1s ease-in-out infinite}
+@keyframes slpuls{50%{stroke-width:10}}
 .sl .klassen{border-collapse:collapse;margin:0 0 10px;width:100%}
 .sl .klassen th,.sl .klassen td{text-align:left;padding:9px 18px 9px 0;border-bottom:1px solid #cfd6dd;font-weight:400}
 .sl .klassen th{font-weight:600}
+.sl .klassen .sk{display:flex;align-items:center;gap:14px}
+.sl .klassen .sk svg{width:42px;flex:none}
+.sl .einordnen small{display:block;font-size:15px;color:#545f6a}
+.sl .einordnen :is(th,td):not(:first-child){text-align:center;width:22%;padding-left:9px;padding-right:9px}
+.sl .einordnen td[data-wahl]{cursor:pointer}
+.sl .einordnen td[data-wahl]:hover i{background:#e3e8ed}
+.sl .einordnen td[data-wahl]:focus-visible{outline:3px solid #f39100;outline-offset:-3px}
+.sl .einordnen i{display:inline-block;width:28px;height:28px;border:2px solid #7b8794;background:#fff;font-style:normal;font-weight:600;font-size:20px;line-height:28px;vertical-align:middle}
 .sl .fragen .zeile{grid-template-columns:minmax(0,1fr);gap:4px;margin:0 0 18px}
 .sl .abschnitt{margin:0 0 34px}
 .sl .abschnitt>p{max-width:52em;margin:0 0 14px}
 @media(max-width:860px){.sl .piktogramm{float:none;width:100%;max-width:400px;margin:0 0 16px}.sl header p{padding:16px 120px 8px 16px;font-size:18px}.sl nav{padding:0 4px}#panel .sl nav button{padding:10px 11px}.sl main{padding:20px 16px 28px}.sl footer{padding:10px 16px}#panel .sl h2{font-size:27px}.sl .suche,.sl .paar,.sl .rechnung>div{grid-template-columns:minmax(0,1fr)}.sl .sagt{min-height:0}.sl .binde{top:14%;padding:22px 9%;font-size:16px}}
 @media(prefers-reduced-motion:reduce){.sl *{animation:none!important;transition:none!important}#panel .sl button.blinkt{background:#f39100}}
+@page r3{size:A4 portrait;margin:13mm 15mm 15mm;@bottom-right{content:"Seite " counter(page) " von " counter(pages);font:9pt "Segoe UI",Arial,sans-serif;color:#545f6a}}
+@media print{
+  html,body{height:auto!important;overflow:visible!important;background:#fff!important}
+  #druck .r3druck{page:r3;display:block;height:auto;overflow:visible;font-size:10.5pt;line-height:1.45;color:${T};-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #druck .r3druck *{animation:none!important;transition:none!important}
+  #druck .r3druck .kopf{background:#004993;color:#fff;padding:4mm 5mm;margin:0 0 7mm;font-size:15pt;font-weight:600}
+  #druck .r3druck section+section{break-before:page}
+  #druck h2{font-size:19pt;font-weight:300;line-height:1.2;margin:0 0 5mm;color:${T}}
+  #druck h3{font-size:12.5pt;margin:0 0 1.5mm;break-after:avoid}
+  #druck .r3druck p{max-width:none;orphans:3;widows:3}
+  #druck .text{font-size:11.5pt;line-height:1.85;max-width:none}
+  #druck .wert{border-bottom:.35mm solid #7b8794;font-weight:600;padding:0 1.5mm}
+  #druck .wert.offen{display:inline-block;min-width:32mm;height:1.1em}
+  #druck .piktogramm{float:right;width:62mm;max-width:none;margin:0 0 4mm 7mm}
+  #druck .paar{display:block}
+  #druck .paar>div{display:grid;grid-template-columns:104mm minmax(0,1fr);column-gap:6mm;align-items:start;break-inside:avoid;margin:0 0 7mm}
+  #druck .paar h3{grid-column:1/-1}
+  #druck .paar.abzweig{display:grid;grid-template-columns:108mm minmax(0,1fr);gap:6mm;align-items:center;break-inside:avoid;margin:0 0 5mm}
+  #druck .paar.abzweig>div{display:block;margin:0}
+  #druck .einordnen{break-inside:avoid}
+  #druck .einordnen td{padding:1.1mm 3mm 1.1mm 0}
+  #druck .einordnen small{font-size:9pt}
+  #druck .einordnen i{width:5mm;height:5mm;line-height:5mm;font-size:11pt;border-width:.35mm}
+  #druck fieldset{opacity:1;filter:none}
+  #druck .zeile{grid-template-columns:6.5mm minmax(0,1fr);gap:2.5mm;margin:0 0 2.2mm;align-items:start}
+  #druck .paar .zeile>span:not(.nr){display:none}
+  #druck .paar .zeile>span:not(.nr)+label{grid-column:1/-1}
+  #druck .zeile label{display:block}
+  #druck .fragen .zeile{display:block}
+  #druck .nr{width:6mm;height:6mm;line-height:6mm;font-size:10pt}
+  #druck .rechnung>div{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:2mm 8mm;padding:0 0 5mm;break-inside:avoid}
+  #druck .erg{font-size:12.5pt;gap:2mm}
+  #druck .erg small{font-size:10pt}
+  #druck .formel{display:block;margin:1mm 0;color:#545f6a}
+  #druck .abschnitt{margin:0 0 6mm;break-inside:avoid}
+  #druck .abschnitt>p{margin:0 0 2.5mm;max-width:none}
+  #druck .klassen{margin:0}
+  #druck .klassen th,#druck .klassen td{padding:1.8mm 4mm 1.8mm 0}
+  #druck .klassen .sk{gap:3mm}
+  #druck .klassen .sk svg{width:8.5mm}
+  #druck .faelle td{padding:1.5mm 6mm 1.5mm 0}
+  #druck .frei{margin-top:5mm;display:block;break-inside:avoid;font-size:10.5pt}
+  #druck .antwort{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2mm;padding:2.5mm 3mm;background:#eef1f4}
+  #druck .antwort.offen{background:none;padding:0;margin:0}
+  #druck .antwort.offen i{display:block;height:9mm;border-bottom:.3mm solid #9aa5af}
+  #druck [data-fazit]>div:last-child{break-inside:avoid}
+  #druck .kurve{overflow:visible;break-inside:avoid}
+  #druck .kurve>div{min-width:0}
+  #druck .plan{width:142mm;margin:4mm auto 5mm;box-shadow:none;border:.3mm solid #9aa5af;break-inside:avoid}
+  #druck .plan i{position:absolute;box-sizing:border-box;border:1.1mm solid #2e7d32;background:#2e7d3222}
+  #druck .messliste{columns:2;column-gap:8mm;font-size:9.5pt;line-height:1.4}
+  #druck .messliste p{margin:0 0 2.5mm;break-inside:avoid}
+  #druck .messliste strong{display:block;font-weight:600}
+}
 `;
 
 const nr = (n, x, y) => `<circle cx="${x}" cy="${y}" r="15" fill="${T}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y + 6}" text-anchor="middle" fill="#fff" font-weight="600" font-size="17">${n}</text>`;
@@ -204,10 +273,37 @@ function baue(def) {
     speichere(s);
   }
 
+  // n = Nummer im Bild, leer = Frage ohne Nummer
+  const zeileMit = (feld) => (n, id, text = '') => `<div class="zeile"><span${n ? ' class="nr"' : ''}>${n}</span><label>${text} ${feld(id)}</label></div>`;
+
+  // ---------- Ausdruck auf A4: alle freigeschalteten Reiter mit den Eingaben, jeder auf einer neuen Seite ----------
+  // Gesperrte Reiter fehlen, sonst verrät der Ausdruck Thema und Lösungen
+  function drucke() {
+    const s = stand(), thema = MESS < 0 || !!s.geloest[MESS];
+    const wert = (t) => t ? `<span class="wert">${esc(t)}</span>` : '<span class="wert offen"></span>';
+    const feld = (id) => { const f = FELDER[id], w = s.werte[id] ?? ''; return f.o ? wert(w === '' ? '' : f.o[Number(w)]) : `${wert(w)} ${f.e}`; };
+    const freitext = (frage) => `<div class="frei"><span>${frage}</span><div class="antwort${s.werte.frei ? '' : ' offen'}">${s.werte.frei ? esc(s.werte.frei) : '<i></i>'.repeat(5)}</div></div>`;
+    const blatt = document.createElement('div'); blatt.className = 'sl r3druck';
+    blatt.innerHTML = `<div class="kopf">${thema ? def.titel : 'Versuchsbühne'}</div>`;
+    SEITEN.forEach((S, i) => {
+      if (!offen(s, i)) return;
+      const el = document.createElement('section'), fertig = !!s.geloest[i], m = S.messung;
+      const h = { el, uhren: [], stand, speichere: () => {}, feld, zeile: zeileMit(feld), freitext, freigeben: () => {} };
+      el.innerHTML = `<h2>${S.titel}</h2>` + (!m ? S.html(h) : `<p>${m.text}</p>
+        <div class="plan"><img alt="" src="${window.LF2.r2.diagramm.bilder().fluss.toDataURL()}">${(fertig ? m.richtig : s.treffer).map(k => { const [, x, y, w, hoehe] = KAESTEN[k]; return `<i style="left:${(x - w / 2) / BILD[0] * 100}%;top:${(y - hoehe / 2) / BILD[1] * 100}%;width:${w / BILD[0] * 100}%;height:${hoehe / BILD[1] * 100}%"></i>`; }).join('')}</div>
+        ${fertig ? `<p>${m.binde}</p>` : ''}<div class="messliste">${MESSUNGEN.map(([t, wie, was]) => `<p><strong>${t}</strong>${wie} Gemessen wird: ${was}</p>`).join('')}</div>`);
+      S.druck?.(h, fertig);
+      el.querySelectorAll('details').forEach(d => { const titel = d.querySelector('summary').textContent; d.querySelector('summary').remove(); const p = document.createElement('span'); p.className = 'formel'; p.innerHTML = `${titel}: ${d.innerHTML}`; d.replaceWith(p); });
+      el.querySelectorAll('button, input, .tun, .sagt').forEach(x => x.remove());
+      blatt.appendChild(el);
+    });
+    window.LF2.r2.protokoll.druckeSeite(blatt.outerHTML, 'Versuch' + (thema ? '_' + (def.datei || def.titel) : ''));
+  }
+
   function oeffne(ctx, { beimSchliessen, neustart }) {
     if (!document.getElementById('sl-css')) { const st = document.createElement('style'); st.id = 'sl-css'; st.textContent = CSS; document.head.appendChild(st); }
     const panel = document.getElementById('panel');
-    const el = document.createElement('div'); el.className = 'sl';
+    const el = document.createElement('div'); el.className = KOPIERBAR ? 'sl' : 'sl gesperrt';
     const uhren = [];                      // laufende Timer der aktuellen Seite
     const stoppe = () => { uhren.forEach(clearTimeout); uhren.length = 0; };
     const feld = (id) => {
@@ -215,14 +311,12 @@ function baue(def) {
       if (!f.o) return `<input type="text" inputmode="decimal" autocomplete="off" data-f="${id}" aria-label="Ergebnis in ${f.e}" value="${esc(w)}"> ${f.e}`;
       return `<select data-f="${id}" aria-label="Auswahl"><option value="">bitte wählen</option>${f.o.map((o, i) => `<option value="${i}"${String(w) === String(i) ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
     };
-    // n = Nummer im Bild, leer = Frage ohne Nummer
-    const zeile = (n, id, text = '') => `<div class="zeile"><span${n ? ' class="nr"' : ''}>${n}</span><label>${text} ${feld(id)}</label></div>`;
     const freitext = (frage) => `<label class="frei"><span>${frage}</span><textarea data-frei>${esc(stand().werte.frei)}</textarea></label>`;
     function freigeben(liste) {
       liste.forEach((x, i) => { el.querySelector(`[data-aufg="${i}"]`).disabled = !x; });
       el.querySelector('[data-pruefen]').disabled = !liste.every(Boolean);
     }
-    const h = { el, uhren, stand, speichere, feld, zeile, freitext, freigeben };
+    const h = { el, uhren, stand, speichere, feld, zeile: zeileMit(feld), freitext, freigeben };
 
     // ---------- Messung im Ablaufdiagramm anklicken, nach einem Fehler gesperrt (auch nach dem Schließen) ----------
     const messungHtml = (m) => `<div class="suche"><div class="plan"><img alt="Ablaufdiagramm DIN VDE 0701/0702" draggable="false" src="${window.LF2.r2.diagramm.bilder().fluss.toDataURL()}">
@@ -285,7 +379,7 @@ function baue(def) {
       const oben = el.dataset.seite === String(n) ? el.querySelector('main')?.scrollTop || 0 : 0; el.dataset.seite = n;
       el.innerHTML = `<header><p${neuesThema ? ' class="neu"' : ''}>${thema ? def.titel : '&nbsp;'}</p><nav aria-label="Seiten">${SEITEN.map((x, i) => `<button data-seite="${i}" class="${i === n ? 'da' : ''}"${offen(s, i) ? '' : ' disabled'}${i === n ? ' aria-current="page"' : ''}>${x.kurz}${s.geloest[i] ? ' ✓' : ''}</button>`).join('')}</nav></header>
         <main><h2>${S.titel}</h2>${S.messung ? messungHtml(S.messung) : S.html(h)}</main>
-        <footer>${S.felder.length ? '<button data-pruefen>Prüfen</button>' : ''}${fertig && n < SEITEN.length - 1 && offen(s, n + 1) ? '<button data-weiter>Weiter</button>' : ''}<span data-status role="status">${fertig ? 'Alles richtig.' : ''}</span><button class="neu" data-leeren>Seite leeren</button><button class="neu" data-neu>Versuch neu starten</button></footer>`;
+        <footer>${S.felder.length ? '<button data-pruefen>Prüfen</button>' : ''}${fertig && n < SEITEN.length - 1 && offen(s, n + 1) ? '<button data-weiter>Weiter</button>' : ''}<span data-status role="status">${fertig ? 'Alles richtig.' : ''}</span><button data-drucken>Alle Seiten drucken</button><button class="neu" data-leeren>Seite leeren</button><button class="neu" data-neu>Versuch neu starten</button></footer>`;
       el.querySelectorAll('[data-f]').forEach(e => {
         const f = () => { const z = stand(); z.werte[e.dataset.f] = e.value; speichere(z); e.classList.remove('ok', 'falsch', 'leer'); };
         e.addEventListener('input', f); e.addEventListener('change', f);
@@ -294,6 +388,7 @@ function baue(def) {
       const klick = (q, f) => { const b = el.querySelector(q); if (b) b.onclick = f; };
       klick('[data-weiter]', () => geheZu(n + 1));
       klick('[data-diagramm]', () => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ', key: 'q' })));
+      klick('[data-drucken]', drucke);
       klick('[data-leeren]', () => rueckfrage('Alle Eingaben auf dieser Seite werden gelöscht.', 'Seite leeren', () => leere(n)));
       klick('[data-neu]', () => rueckfrage('Der Versuch wird komplett zurückgesetzt. Alle Eingaben und gelösten Seiten dieser Station gehen verloren.', 'Alles zurücksetzen', () => {
         // Die Zähler in der Statistik bleiben erhalten
@@ -316,9 +411,9 @@ function baue(def) {
       el.querySelector('main').scrollTop = oben;
     }
 
-    // Kopieren sperren, solange das Fenster offen ist (auch nach Strg+A), eigene Eingaben ausgenommen
+    // Nur wenn KOPIERBAR aus ist: Kopieren sperren, solange das Fenster offen ist (auch nach Strg+A), eigene Eingaben ausgenommen
     const sperre = (e) => { if (el.isConnected && !e.target.matches?.('input, textarea')) e.preventDefault(); };
-    const ARTEN = ['copy', 'cut', 'contextmenu', 'selectstart', 'dragstart'];
+    const ARTEN = KOPIERBAR ? [] : ['copy', 'cut', 'contextmenu', 'selectstart', 'dragstart'];
     ARTEN.forEach(a => document.addEventListener(a, sperre, true));
     // Versteckter Debug: drei schnelle Klicks in die obere linke Ecke
     let klicks = [];
@@ -341,7 +436,7 @@ function baue(def) {
     });
     panel.classList.add('sl-auf');
   }
-  return { stand, unfall, oeffne, loesen };
+  return { stand, unfall, oeffne, loesen, drucke };
 }
 
 window.LF2.r3 = window.LF2.r3 || {};

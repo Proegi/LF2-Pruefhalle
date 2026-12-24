@@ -85,11 +85,12 @@ function aufbauen(ctx, w) {
     drin.add(steck(anschluss.x, ay, az)); raus.add(steck(anschluss.x - seite * 0.5, 0.06, az + 0.8));
     const farben = []; g.traverse(o => { if (o.isMesh && o.material.color) farben.push([o.material, o.material.color.getHex()]); });
     const p = { x, name, artikel, anschluss, phase: 'weg', gezogen: false, feuer: feuer({ x, y: 1.05, z: Z + 0.05 }), text: w.auftrag('', x, 2.75, Z), g, modell };
+    p.auftrag = () => p.text.setze(p.phase === 'bereit' ? `Schalte ${artikel} ${name} ein` : '');
     p.stelle = (phase) => {
       p.phase = phase; p.gezogen = phase === 'aus'; p.feuer.staerke = p.feuer.qualm = 0;
       g.visible = phase !== 'weg'; drin.visible = phase === 'bereit'; raus.visible = phase === 'aus';
       modell.setzeBetrieb(false); p.russ(phase === 'aus' ? 1 : 0);
-      p.text.setze(phase === 'bereit' ? `Schalte ${artikel} ${name} ein` : '');
+      p.auftrag();
     };
     p.russ = (t) => farben.forEach(([m, f]) => m.color.setHex(f).lerp(new THREE.Color(0x0d0b0a), t * 0.85));
     p.ziehe = () => { p.gezogen = true; drin.visible = false; raus.visible = true; };
@@ -137,8 +138,9 @@ function aufbauen(ctx, w) {
     await warte(1.2);
     da = true; laeuft = false; plaetze.forEach(p => p.stelle('bereit'));
   }
+  // Solange ein Gerät brennt, lässt sich das andere nicht einschalten, dann steht dort auch kein Auftrag
   async function einschalten(p) {
-    p.phase = 'brennt'; p.text.setze(''); p.modell.setzeBetrieb(true);
+    p.phase = 'brennt'; plaetze.forEach(q => q.text.setze('')); p.modell.setzeBetrieb(true);
     await tween(1.6, t => { p.feuer.qualm = t; });
     p.modell.setzeBetrieb(false);
     p.text.setze('Es brennt!');
@@ -160,7 +162,7 @@ function aufbauen(ctx, w) {
       await tween(1.2, t => { p.feuer.staerke = t; });
       laeuft = false; return;
     }
-    p.phase = 'aus'; p.russ(1); p.text.setze(''); laeuft = false;
+    p.phase = 'aus'; p.russ(1); plaetze.forEach(q => q.auftrag()); laeuft = false;
     tween(3, t => { if (p.phase === 'aus') p.feuer.qualm = 0.4 * (1 - t); });
     if (plaetze.some(q => q.phase !== 'aus')) return;
     laeuft = true;

@@ -13,6 +13,7 @@ const THREE = window.THREE;
 const ORT = { x: 7, z: -14 };            // Case mit Scheinwerfer
 const PODEST = { x: 3.7, z: -10.6 };     // erscheint erst nach dem ersten Einleuchten
 const KNOPF = { x: 9.6, z: -11.4 };      // startet die Station
+const ARCHIV = { x: 3.2, z: -5.6 };      // Podest links neben dem Eingang (js/raum3/koerperstrom.js)
 const TOR = { z: -23, b: 5, h: 3.2 };    // Rolltor in der Westwand (Öffnung in js/welt.js)
 
 function aufbauen(ctx) {
@@ -94,12 +95,12 @@ function aufbauen(ctx) {
     return { setze };
   }
   // Podest mit Klemmbrett, fährt nach dem ersten Unfall aus dem Boden, weg() beim Neustart der Station
-  function podest(ort, aktiv, aktion) {
+  function podest(ort, aktiv, aktion, titel = 'Versuch auswerten oder neu starten') {
     const g = gruppe(ort.x, 0, ort.z); g.visible = false; let sperre = null;
     teil(0.6, 1.0, 0.4, 0x6b4a2b, 0, 0, 0, g);
     teil(0.7, 0.04, 0.5, 0x8a6236, 0, 1.0, 0, g).rotation.x = 0.3;
     teil(0.4, 0.01, 0.32, 0xffffff, 0, 1.04, 0.02, g).rotation.x = 0.3;
-    ctx.interaktion({ x: ort.x, z: ort.z + 0.55, titel: 'Versuch auswerten oder neu starten', reichweite: 1.6, aktiv: () => g.visible && aktiv(), aktion });
+    ctx.interaktion({ x: ort.x, z: ort.z + 0.55, titel, reichweite: 1.6, aktiv: () => g.visible && aktiv(), aktion });
     return { zeige(dauer) {
       if (g.visible) return;
       g.visible = true;
@@ -194,13 +195,13 @@ function aufbauen(ctx) {
     };
     const draussen = { x: -3.2, z: TOR.z - 0.6 }, schwelle = { x: 1.2, z: TOR.z }, hinter = { x: ziel.x, z: ziel.z - 0.95 };
     geraet.position.set(draussen.x, 0.72, draussen.z); geraet.visible = true;
-    await gehe(draussen, schwelle, 2.6);
+    await gehe(draussen, schwelle, 3.2);
     // weiter entfernte Stationen: schneller, damit niemand lange wartet
-    await gehe(schwelle, hinter, Math.max(2.6, Math.hypot(hinter.x - 1.2, hinter.z - TOR.z) / 4));
+    await gehe(schwelle, hinter, Math.max(3.2, Math.hypot(hinter.x - 1.2, hinter.z - TOR.z) / 3.3));
     const a = geraet.position.clone();
     await tween(0.6, p => { geraet.position.set(a.x + (ziel.x - a.x) * p, a.y + (ziel.y - a.y) * p + Math.sin(p * Math.PI) * 0.3, a.z + (ziel.z - a.z) * p); });
     traegt = false; paar.forEach(stehAnim);
-    const zurueck = (async () => { await gehe(hinter, schwelle, 5); await gehe(schwelle, draussen, 3.4); paar.forEach(w => G.remove(w)); })();
+    const zurueck = (async () => { await gehe(hinter, schwelle, 6); await gehe(schwelle, draussen, 4.1); paar.forEach(w => G.remove(w)); })();
     return { zurueck };
   }
 
@@ -214,6 +215,11 @@ function aufbauen(ctx) {
   const pult = podest(PODEST, () => !laeuft, () => oeffne());
   { const s = R3.schutzleiter.stand(); da = s.unfall; if (s.war) pult.zeige(0.01); }
   stelleAuf(false); lampe.visible = leitung.visible = da;
+  // Podest am Eingang, erst nach der gelösten Station nutzbar
+  let archivFrei = false;
+  const pruefeArchiv = () => { const { geloest } = R3.schutzleiter.stand(); archivFrei = [0, 1, 2].every(i => geloest[i]); };
+  pruefeArchiv();
+  podest(ARCHIV, () => archivFrei, () => R3.koerperstrom.oeffne(ctx, { neustart: () => {} }), 'Grenzwert und Körperstrom ansehen').zeige(0.01);
 
   async function starte() {
     if (da || laeuft) return;
@@ -298,7 +304,7 @@ function aufbauen(ctx) {
     });
   }
   function oeffne(beimSchliessen) {
-    R3.schutzleiter.oeffne(ctx, { beimSchliessen, neustart: () => { da = false; stelleAuf(false); lampe.visible = leitung.visible = false; pult.weg(); } });
+    R3.schutzleiter.oeffne(ctx, { beimSchliessen: () => { pruefeArchiv(); beimSchliessen?.(); }, neustart: () => { da = false; stelleAuf(false); lampe.visible = leitung.visible = false; pult.weg(); } });
   }
 
   knopf(KNOPF, () => !da && !laeuft, starte);
@@ -306,7 +312,7 @@ function aufbauen(ctx) {
 
   // ---------- Weitere Stationen ----------
   const werkzeug = { teil, zyl, gruppe, tween, warte, laufend, kabel, verteiler, kiste, auftrag, podest, knopf, bringe };
-  R3.test = { ORT, PODEST, KNOPF, starte, einleuchten, oeffne, brand: R3.brand.aufbauen(ctx, werkzeug) };
+  R3.test = { ORT, PODEST, KNOPF, ARCHIV, starte, einleuchten, oeffne, brand: R3.brand.aufbauen(ctx, werkzeug) };
 }
 
 window.LF2.raeume.raum3 = { aufbauen };
