@@ -99,7 +99,7 @@ function koerperstrom(ziel) {
       <text x="${X(200)}" y="113" font-weight="600">AC-4-1</text><text x="${X(200)}" y="139" font-weight="600">AC-4-2</text><text x="${X(200)}" y="165" font-weight="600">AC-4-3</text>
       <text x="${(LI + RE) / 2}" y="${UN + 54}" text-anchor="middle">Strom durch den Körper in mA</text><text transform="translate(24 ${(OB + UN) / 2}) rotate(-90)" text-anchor="middle">Einwirkdauer in s</text>
       <g data-kl><path d="M0 ${OB}V${UN}" stroke="#004993" stroke-width="4"/><circle cy="${UN}" r="10" fill="#fff" stroke="#004993" stroke-width="5"/><circle data-kb r="8" fill="#004993"/><circle data-kc r="8" fill="${ROT}"/></g></svg>
-      <p style="font-size:15px;margin:6px 0 0">Wechselstrom 50 Hz, Stromweg von der linken Hand zu den Füßen. Quelle: VDE V 0140-479-1, nachgezeichnet nach dem Lehrbuch, Kapitel 7.1 „Gefahren im Umgang mit dem elektrischen Strom“, Bild 1</p></div></div>`;
+      <p style="font-size:15px;margin:6px 0 0">Wechselstrom 50 Hz, Stromweg von der linken Hand zu den Füßen. Quelle: VDE V 0140-479-1, nachgezeichnet nach Fachkunde Veranstaltungstechnik, Kapitel 7.1 „Gefahren im Umgang mit dem elektrischen Strom“, Bild 1</p></div></div>`;
   ziel.appendChild(box);
   const regler = box.querySelector('input'), q = (s) => box.querySelector(s);
   const male = () => {
