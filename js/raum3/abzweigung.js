@@ -4,7 +4,7 @@
 // fällt erst beim Schutzleiterstrom unter Netzspannung auf. Danach Merkmale und Geräte einordnen.
 // Das Startrelais ist zweipolig gezeichnet. Bei einem einpoligen käme die Prüfspannung über den Neutralleiter hinter das Relais.
 
-const { T, ROT } = window.LF2.r3.fenster;
+const { einordnen, T, ROT } = window.LF2.r3.fenster;
 const GRUEN = '#2e7d32', AB = 4;      // AB = Platz in stand().gespielt
 
 // ---------- Geräte: [Name, Merkmal, 0 = Isolation messen | 1 = Abzweigung] ----------
@@ -72,9 +72,8 @@ function male(el, modus, wege = [modus]) {
 }
 
 // ---------- Seite ----------
-const html = ({ zeile, stand }) => {
-  const s = stand();
-  const kreuz = (id, i) => String(s.werte[id]) === String(i);
+const html = (h) => {
+  const { zeile } = h, s = h.stand();
   return `<div class="abschnitt"><p>Im Ablaufdiagramm zweigt vor dem Isolationswiderstand ein Weg ab, markiert mit der Zahl 1. Er führt an der Isolationsmessung vorbei direkt zur Strommessung. Wozu er da ist, siehst du an diesem Kaffeevollautomaten mit Schutzklasse I. Seine Heizung wird über ein Startrelais eingeschaltet.</p></div>
   <div class="paar abzweig"><div>${schaubild()}<div class="tun"><button data-iso>Isolation messen</button><button data-strom>Schutzleiterstrom messen</button></div><p class="sagt" role="status"></p></div><div>${plan()}</div></div>
   <fieldset data-aufg="0" class="fragen"${s.gespielt[AB] ? '' : ' disabled'}>${zeile('', 'a1', 'Warum zeigt die Isolationsmessung trotz Fehler einen guten Wert?')}${zeile('', 'a2', 'Wann schließt das Startrelais?')}${zeile('', 'a3', 'Was misst du auf dem Weg der Abzweigung?')}${zeile('', 'a4', 'Warum hilft der Ersatzableitstrom hier nicht weiter?')}</fieldset>
@@ -84,8 +83,7 @@ const html = ({ zeile, stand }) => {
     <p>Nein: Es hat Taster, die zurückspringen, ein Touchfeld, ein Display oder eine Bereitschaftsanzeige. Auch Geräte, die nach einem Stromausfall ausgeschaltet bleiben, gehören dazu. Im Inneren schaltet dann ein Relais oder Schütz, das Netzspannung braucht. Nimm die Abzweigung.</p>
     <p>Bist du unsicher, schau in die Betriebsanleitung.</p></div>
   <div class="abschnitt"><h3>Geräte einordnen</h3><p><b class="tu">Kreuze für jedes Gerät an, welchen Weg du im Ablaufdiagramm nimmst.</b></p>
-    <div class="kurve"><table class="klassen einordnen"><tr><th>Gerät</th>${WAHL.map(w => `<th>${w}</th>`).join('')}</tr>
-      ${GERAETE.map(([name, merkmal], i) => `<tr data-f="b${i}" role="radiogroup" aria-label="${name}"><td>${name}<small>${merkmal}</small></td>${WAHL.map((w, k) => `<td data-wahl="${k}" role="radio" tabindex="0" aria-label="${w}" aria-checked="${kreuz('b' + i, k)}"><i>${kreuz('b' + i, k) ? '✕' : ''}</i></td>`).join('')}</tr>`).join('')}</table></div></div>`;
+    ${einordnen.html(h, 'b', ['Gerät', ...WAHL], GERAETE)}</div>`;
 };
 
 function start(h) {
@@ -110,19 +108,7 @@ function start(h) {
     uhren.push(uhr);
   };
   zeige('aus', 'Hinter dem Startrelais ist die Isolierung beschädigt.', 'Miss die Isolation und beobachte, wie weit die Prüfspannung kommt.');
-  // Kreuze: die Tabellenzeile ist das Feld, ihr value ist die gewählte Spalte
-  el.querySelectorAll('tr[data-f]').forEach(tr => {
-    const zellen = [...tr.querySelectorAll('[data-wahl]')];
-    tr.value = stand().werte[tr.dataset.f] ?? '';
-    zellen.forEach(z => {
-      z.onclick = () => {
-        tr.value = z.dataset.wahl;
-        zellen.forEach(y => { const an = y === z; y.setAttribute('aria-checked', an); y.firstChild.textContent = an ? '✕' : ''; });
-        tr.dispatchEvent(new Event('change'));
-      };
-      z.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); z.onclick(); } };
-    });
-  });
+  einordnen.start(h);
 }
 
 window.LF2.r3.abzweigung = {

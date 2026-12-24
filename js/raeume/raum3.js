@@ -3,6 +3,7 @@ const THREE = window.THREE;
 // Raum 3: Versuchsbühne. Hier stehen die gemeinsamen Bausteine (Rolltor, Wichtel, Startknopf, Podest, Auftrag) und die
 // Station vorn links: Schutzleiterwiderstand (Fenster mit den Aufgaben: js/raum3/schutzleiter.js).
 // Rechts daneben: Isolationswiderstand (Szene js/raum3/brand.js, Fenster js/raum3/isolation.js).
+// Ganz rechts: Schutzleiterstrom und Differenzstrom (Szene js/raum3/blackout.js, Fenster js/raum3/ableitstrom.js).
 // Jede Station startet mit einem Knopf: Das Rolltor zur Müllhalde der Prüfhalle geht auf, zwei Veranstaltungswichtel bringen
 // ein ausgesondertes Gerät an die Station (bringe). Hier einen Scheinwerfer mit Körperschluss und korrodiertem Schutzleiter.
 // Er steht auf einem Case mit Gummifüßen.
@@ -312,7 +313,7 @@ function aufbauen(ctx) {
 
   // ---------- Weitere Stationen ----------
   const werkzeug = { teil, zyl, gruppe, tween, warte, laufend, kabel, verteiler, kiste, auftrag, podest, knopf, bringe };
-  R3.test = { ORT, PODEST, KNOPF, ARCHIV, starte, einleuchten, oeffne, brand: R3.brand.aufbauen(ctx, werkzeug) };
+  R3.test = { ORT, PODEST, KNOPF, ARCHIV, starte, einleuchten, oeffne, brand: R3.brand.aufbauen(ctx, werkzeug), blackout: R3.blackout.aufbauen(ctx, werkzeug) };
 }
 
 window.LF2.raeume.raum3 = { aufbauen };

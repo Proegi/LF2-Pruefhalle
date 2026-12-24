@@ -40,6 +40,7 @@ const MESSUNGEN = [
   ['Schutzleiterwiderstand', 'Der Prüfling steckt im Prüfgerät, die Prüfspitze liegt an blankem Metall des Gehäuses. Das Prüfgerät schickt 200 mA durch die Schutzleiterverbindung.', 'Wie gut Schutzkontakt und Gehäuse miteinander verbunden sind.'],
   ['Isolationswiderstand', 'Der Prüfling steckt im Prüfgerät und ist eingeschaltet. Außenleiter und Neutralleiter liegen gemeinsam an 500 V Gleichspannung.', 'Wie gut die spannungsführenden Teile gegen Schutzleiter oder berührbares Metall isoliert sind.'],
   ['Schutzleiterstrom', 'Der Prüfling läuft mit Netzspannung an der Netzsteckdose.', 'Wie viel Strom im Betrieb über den Schutzleiter abfließt.'],
+  ['Differenzstrom', 'Der Prüfling läuft mit Netzspannung an der Netzsteckdose. Das Prüfgerät vergleicht den Strom im Außenleiter mit dem Strom im Neutralleiter.', 'Wie viel Strom auf anderen Wegen als über den Neutralleiter zurückfließt.'],
   ['Ersatzableitstrom', 'Der Prüfling steckt im Prüfgerät und ist eingeschaltet. Statt der Netzspannung liegt eine ungefährliche Prüfspannung an.', 'Wie viel Strom über die Isolierung abfließt.'],
   ['Berührungsstrom', 'Der Prüfling läuft mit Netzspannung. Die Prüfspitze liegt an berührbarem Metall, das keine Schutzleiterverbindung hat.', 'Wie viel Strom durch einen Menschen fließen würde, der dieses Teil anfasst.'],
 ];
@@ -440,5 +441,29 @@ function baue(def) {
 }
 
 window.LF2.r3 = window.LF2.r3 || {};
-window.LF2.r3.fenster = { baue, nr, de, T, ROT };
+// Tabelle zum Ankreuzen: kopf = [Gerät, Spalte, ...], liste = [[Name, Merkmal, richtige Spalte], ...], Felder heißen vor + Nummer.
+// Die Tabellenzeile ist das Feld, ihr value ist die gewählte Spalte. start(h) in start der Seite aufrufen.
+const einordnen = {
+  html({ stand }, vor, kopf, liste) {
+    const w = stand().werte, wahl = kopf.slice(1), da = (i, k) => String(w[vor + i]) === String(k);
+    return `<div class="kurve"><table class="klassen einordnen"><tr>${kopf.map(t => `<th>${t}</th>`).join('')}</tr>
+      ${liste.map(([name, merkmal], i) => `<tr data-f="${vor}${i}" role="radiogroup" aria-label="${name}"><td>${name}<small>${merkmal}</small></td>${wahl.map((t, k) => `<td data-wahl="${k}" role="radio" tabindex="0" aria-label="${t}" aria-checked="${da(i, k)}"><i>${da(i, k) ? '✕' : ''}</i></td>`).join('')}</tr>`).join('')}</table></div>`;
+  },
+  start({ el, stand }) {
+    el.querySelectorAll('tr[data-f]').forEach(tr => {
+      const zellen = [...tr.querySelectorAll('[data-wahl]')];
+      tr.value = stand().werte[tr.dataset.f] ?? '';
+      zellen.forEach(z => {
+        z.onclick = () => {
+          tr.value = z.dataset.wahl;
+          zellen.forEach(y => { const an = y === z; y.setAttribute('aria-checked', an); y.firstChild.textContent = an ? '✕' : ''; });
+          tr.dispatchEvent(new Event('change'));
+        };
+        z.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); z.onclick(); } };
+      });
+    });
+  },
+};
+
+window.LF2.r3.fenster = { baue, nr, de, einordnen, T, ROT };
 })();
