@@ -1,17 +1,18 @@
 (() => {
 // Raum 3, Station Schutzleiterstrom und Differenzstrom: Fenster nach dem Blackout mit den Seiten
-// 1 Lückentext, 2 Messung im Ablaufdiagramm, 3 Aufbau (an der Traverse / isoliert), 4 Netzspannung (R-ISO / Betrieb),
-// 5 zwei Methoden im Vergleich, 6 anwenden (einordnen, rechnen, Freitext).
-// Geschichte: Eine Werkstatt hat in alle Moving Heads einen zu großen Kondensator ins Netzfilter eingebaut, je Gerät fließen 6 mA ab.
-// Geprüft wurde an der geerdeten Traverse. 4 mA flossen über die Traverse, das Messgerät im Schutzleiter zeigte nur 2 mA.
-// 4 Geräte = 24 mA, ein 30-mA-RCD darf ab 15 mA auslösen. Kondensator dazu: rund 83 nF (6 mA bei 230 V, 50 Hz).
+// 1 Lückentext mit abgeschaltetem RCD, 2 Messung im Ablaufdiagramm, 3 Messverfahren (Schutzleiterstrom und Differenzstrom kennenlernen),
+// 4 Aufbau (an der Traverse / isoliert), 5 Vergleich (beide Verfahren an beiden Orten, Messwerte selbst eintragen),
+// 6 anwenden (einordnen, rechnen, zwei Freitexte zu den Messungen).
+// Geschichte: In jedem Moving Head fließen 6 mA über den Kondensator im Netzfilter ab. Geprüft wurde an der geerdeten Traverse.
+// 4 mA flossen über die Traverse, das Messgerät im Schutzleiter zeigte nur 2 mA. 4 Geräte = 24 mA, ein 30-mA-RCD darf ab 15 mA auslösen.
+// Geräte über dem Grenzwert werden aussortiert. Gerechnet wird deshalb mit Geräten am Grenzwert: 4 * 3,5 mA = 14 mA.
 // Isoliert aufstellen ist nur bei der direkten Messung im Schutzleiter nötig, der Differenzstrom erfasst jeden Weg.
 
 const { baue, nr, einordnen, T, ROT } = window.LF2.r3.fenster;
 const LILA = '#8e24aa';
 
 // ---------- Felder ----------
-const WAHL = ['beide Methoden richtig', 'nur Differenzstrom richtig'];
+const WAHL = ['beide Messverfahren richtig', 'nur Differenzstrom richtig'];
 const LAGEN = [
   ['Moving Head', 'steht auf einer Gummimatte, nur das Netzkabel ist angeschlossen', 0],
   ['LED-Scheinwerfer', 'hängt mit einem Haken aus Metall an der geerdeten Traverse', 1],
@@ -26,7 +27,7 @@ const FELDER = {
   n2: { o: ['Schutzleiter', 'Datenkabel', 'Neutralleiter'], r: 2 },
   n3: { o: ['zum Lichtpult', 'zur Erde', 'in die Lampe'], r: 1 },
   n4: { o: ['addieren sich', 'heben sich auf', 'wechseln sich ab'], r: 0 },
-  n5: { o: ['die Lampen zu hell waren', 'das Netzkabel zu lang war', 'die Summe zu groß wurde'], r: 2 },
+  n5: { o: ['die Lampen zu hell waren', 'das Netzkabel zu lang war', 'die Summe der Einzelströme zu groß wurde'], r: 2 },
   n6: { o: ['zu groß', 'zu klein', 'genau richtig'], r: 1 },
   u1: { o: ['isolierende Unterlage', 'leitende Verbindung zur Erde', 'zusätzliche Stromversorgung'], r: 1 },
   u2: { o: ['nur über den Schutzleiter', 'nur über die Traverse', 'über Schutzleiter und Traverse'], r: 2 },
@@ -34,20 +35,33 @@ const FELDER = {
   u4: { o: ['leitende Verbindung zur Erde', 'Schutz vor Kratzern', 'isolierende Unterlage'], r: 2 },
   u5: { o: ['nur über den Schutzleiter', 'gar nicht mehr', 'über die Gummimatte'], r: 0 },
   u6: { o: ['Das Gerät besteht.', 'Das Gerät fällt durch.', 'Das lässt sich nicht sagen.'], r: 1 },
-  w1: { o: ['Der Kondensator sperrt Gleichstrom.', 'Der Schutzleiter fehlt.', 'Die Prüfspannung ist zu klein.'], r: 0 },
-  w2: { o: ['Die Isolierung ist gebrochen.', 'Das Gerät hat keinen Fehler.', 'Sie zeigt den Strom durch den Kondensator nicht.'], r: 2 },
-  w3: { o: ['Es liegt eine höhere Spannung an.', 'Es liegt Wechselspannung an.', 'Der Schutzleiter ist getrennt.'], r: 1 },
-  w4: { o: ['damit alle Teile unter Netzspannung stehen', 'damit das Gerät warm wird', 'damit der RCD auslöst'], r: 0 },
-  w5: { o: ['Das Prüfgerät braucht Zeit zum Aufwärmen.', 'Der Schutzleiter wird dabei gereinigt.', 'Bei einem Fehler könnte das Gehäuse unter Netzspannung stehen.'], r: 2 },
-  d1: { o: ['der Strom im Außenleiter', 'der Strom, der im Betrieb durch den Schutzleiter fließt', 'der Strom, der durch die Lampe fließt'], r: 1 },
-  d2: { o: ['Strom im Außenleiter minus Strom im Neutralleiter', 'Strom im Schutzleiter minus Strom in der Traverse', 'Strom beim Einschalten minus Strom im Betrieb'], r: 0 },
-  d3: { o: ['Sie brauchen eine Prüfspitze.', 'Sie messen mit 500 V Gleichspannung.', 'Sie erfassen den Ableitstrom im Betrieb.'], r: 2 },
-  d4: { o: ['wenn das Gerät isoliert steht', 'wenn Strom am Schutzleiter vorbei zur Erde fließt', 'wenn das Gerät ausgeschaltet ist'], r: 1 },
-  d5: { o: ['Sie beantworten dieselbe Frage und haben denselben Grenzwert.', 'Du musst immer beide messen.', 'Sie haben denselben Messaufbau.'], r: 0 },
+  u7: { o: ['Neutralleiter', 'Schutzleiter', 'Außenleiter'], r: 1 },
+  u8: { o: ['Außenleiter', 'Neutralleiter', 'Schutzleiter'], r: 0 },
+  u9: { o: ['Schutzleiter', 'Außenleiter', 'Neutralleiter'], r: 2 },
+  w1: { o: ['Schutzleiter', 'Neutralleiter', 'Außenleiter'], r: 2 },
+  w2: { o: ['Neutralleiter', 'Außenleiter', 'Schutzleiter'], r: 0 },
+  w3: { o: ['Außenleiter', 'Schutzleiter', 'Neutralleiter'], r: 1 },
+  w4: { o: ['der Strom, der durch die Lampe fließt', 'der Strom, der im Betrieb durch den Schutzleiter fließt', 'der gesamte Strom im Außenleiter'], r: 1 },
+  w5: { o: ['in Leiter 1', 'in Leiter 2', 'in Leiter 3'], r: 2 },
+  w6: { o: ['Strom im Außenleiter minus Strom im Neutralleiter', 'Strom im Außenleiter minus Strom im Schutzleiter', 'Strom beim Einschalten minus Strom im Betrieb'], r: 0 },
+  w7: { o: ['in der Lampe verbraucht worden', 'im Kondensator gespeichert', 'auf einem anderen Weg zur Erde geflossen'], r: 2 },
+  w8: { o: ['0 mA', '6 mA', '1300 mA'], r: 0 },
+  w9: { o: ['Nur dann misst das Messgerät mit Gleichspannung.', 'Nur dann fließt der Ableitstrom so wie im Betrieb.', 'Nur dann ist der Schutzleiter angeschlossen.'], r: 1 },
+  w10: { o: ['Das Messgerät braucht Zeit zum Aufwärmen.', 'Der Schutzleiter wird dabei gereinigt.', 'Bei einem Fehler könnte das Gehäuse unter Netzspannung stehen.'], r: 2 },
+  c1: { o: ['Außenleiter', 'Schutzleiter', 'Neutralleiter'], r: 2 },
+  c2: { o: ['Schutzleiter', 'Neutralleiter', 'Außenleiter'], r: 0 },
+  c3: { o: ['Neutralleiter', 'Außenleiter', 'Schutzleiter'], r: 1 },
+  t1: { wert: 6, tol: 0.001, e: 'mA' }, t2: { wert: 6, tol: 0.001, e: 'mA' },
+  t3: { wert: 2, tol: 0.001, e: 'mA' }, t4: { wert: 6, tol: 0.001, e: 'mA' },
+  d1: { o: ['Der ganze Ableitstrom fließt durch den Schutzleiter.', 'Auf der Gummimatte fließt kein Ableitstrom.', 'Beide messen den Strom im Neutralleiter.'], r: 0 },
+  d2: { o: ['Der Ableitstrom des Geräts wird kleiner.', 'Der Schutzleiter ist unterbrochen.', 'Ein Teil fließt über die Traverse ab und nicht durch das Messgerät.'], r: 2 },
+  d3: { o: ['Die Traverse ist nicht geerdet.', 'Der Strom fehlt im Neutralleiter, egal auf welchem Weg er abfließt.', 'Das Messgerät misst zusätzlich in der Traverse.'], r: 1 },
+  d4: { o: ['Beide bestimmen den Ableitstrom im Betrieb und haben denselben Grenzwert.', 'Beide messen im selben Leiter.', 'Das Ergebnis ist für die Prüfung unwichtig.'], r: 0 },
+  d5: { o: ['wenn das Gerät keinen Netzstecker hat', 'wenn das Gerät ausgeschaltet bleiben soll', 'wenn sich das Gerät nicht isoliert aufstellen lässt'], r: 2 },
   x1: { wert: 4.2, tol: 0.01, e: 'mA' },
   x2: { o: ['besteht', 'fällt durch'], r: 1 },
   x3: { wert: 24, tol: 0.01, e: 'mA' },
-  x4: { wert: 2, tol: 0.001, e: 'Geräte' },
+  x4: { wert: 4, tol: 0.001, e: 'Geräte' },
 };
 LAGEN.forEach(([, , r], i) => { FELDER['y' + i] = { o: WAHL, r }; });
 const mit = (...b) => Object.keys(FELDER).filter(k => b.includes(k[0]));
@@ -55,8 +69,7 @@ const mit = (...b) => Object.keys(FELDER).filter(k => b.includes(k[0]));
 // ---------- Schaubild ----------
 // Links das Prüfgerät, dann das Kabel und der aufgeschnittene Moving Head. Oben die Traverse mit Erdverbindung oder unten die Gummimatte.
 const WEG = {
-  last: 'M130 232H700M700 330H384V262H130', ab: 'M130 232H560V126', pe: 'M560 126H336V420H470V384H356V292H130', traverse: 'M560 126H760V44H930V418',
-  dc: 'M130 232H700M130 262H384V330H700M560 232V196',
+  last: 'M130 232H700M700 330H384V262H130', ab: 'M130 232H410V126', pe: 'M410 126H336V420H470V384H356V292H130', traverse: 'M410 126H760V44H930V418',
 };
 // nummern = [[n, x, y], ...], namen = Traverse und Gummimatte beschriften
 function schaubild(nummern = [], namen = true, oben = 0) {
@@ -69,28 +82,29 @@ function schaubild(nummern = [], namen = true, oben = 0) {
     <path d="M140 262H324" stroke="#23282e" stroke-width="112"/><path d="M150 262H316" stroke="#dfe4e8" stroke-width="92"/><rect x="316" y="200" width="32" height="124" fill="#3a424b"/>
     <path d="M130 262H384V330H700" fill="none" stroke="#1565c0" stroke-width="11"/><path d="M130 232H700" stroke="#6d3a17" stroke-width="11"/>
     <path d="${pe}" fill="none" stroke="#2e8b3d" stroke-width="11"/><path d="${pe}" fill="none" stroke="#ffe03a" stroke-width="11" stroke-dasharray="12 12"/><path d="M470 384V420" stroke="#7d8893" stroke-width="12"/><circle cx="470" cy="384" r="14" fill="#d3dae0" stroke="#3a424b" stroke-width="3"/>
-    <path d="M560 232V194M560 176V130" stroke="${T}" stroke-width="7"/><path d="M528 192H592M528 176H592" stroke="${T}" stroke-width="8"/><text x="606" y="176" font-size="20" font-weight="600" fill="${T}">Kondensator</text><text x="606" y="199" font-size="20" fill="${T}">im Netzfilter</text>
+    <path d="M410 232V194M410 176V130" stroke="${T}" stroke-width="7"/><path d="M378 192H442M378 176H442" stroke="${T}" stroke-width="8"/><text x="456" y="180" font-size="20" font-weight="600" fill="${T}">Kondensator</text><text x="456" y="203" font-size="20" fill="${T}">im Netzfilter</text>
     <rect x="694" y="212" width="146" height="144" fill="#39424c"/><circle data-t="lampe" cx="767" cy="262" r="26"/><text x="767" y="320" text-anchor="middle" font-size="19" fill="#fff">Lampe und</text><text x="767" y="342" text-anchor="middle" font-size="19" fill="#fff">Motoren</text>
     <rect x="6" y="150" width="134" height="168" fill="#fdd835" stroke="#3a424b" stroke-width="3"/><rect x="16" y="162" width="114" height="42" fill="#dcedc8" stroke="#3a424b" stroke-width="2"/><text data-t="wert" x="73" y="191" text-anchor="middle" font-size="23" font-weight="600" fill="${T}"></text>
-    <g text-anchor="middle" fill="${T}"><text data-t="p1" x="64" y="240" font-size="17"></text><text data-t="p2" x="64" y="262" font-size="15"></text><text data-t="p3" x="64" y="280" font-size="15"></text></g><path data-t="bruecke" d="M124 232V262" stroke="${T}" stroke-width="9"/>
+    <g text-anchor="middle" fill="${T}"><text data-t="p1" x="64" y="240" font-size="17"></text><text data-t="p2" x="64" y="262" font-size="15"></text><text data-t="p3" x="64" y="280" font-size="15"></text></g>
     <g data-t="fluss"></g>
     <g fill="none" stroke="${LILA}" stroke-width="7"><g data-t="zpe"><ellipse cx="236" cy="292" rx="15" ry="20"/><path d="M236 312V356"/></g><g data-t="zdiff"><ellipse cx="236" cy="247" rx="17" ry="34"/><path d="M236 213V176"/></g></g>
-    <g font-size="21" font-weight="600" fill="${LILA}"><text data-t="tpe" x="150" y="380">im Schutzleiter</text><text data-t="tdiff" x="150" y="166">Differenz L und N</text></g>
-    <g font-size="24" font-weight="700" fill="${ROT}"><text data-t="iab" x="516" y="172" text-anchor="end"></text><text data-t="ipe" x="372" y="366"></text><text data-t="itr" x="776" y="106"></text></g>
+    <g font-size="21" font-weight="600" fill="${LILA}"><text data-t="tpe" x="180" y="380">Messstelle</text><text data-t="tdiff" x="180" y="166">Messstelle</text></g>
+    <g font-size="24" font-weight="700" fill="${ROT}"><text data-t="iab" x="456" y="156"></text><text data-t="ipe" x="372" y="366"></text><text data-t="itr" x="776" y="106"></text></g>
     ${nummern.map(n => nr(...n)).join('')}</svg>`;
 }
-// z = { ort: traverse | matte, strom: aus | dc | ac, methode: pe | diff }
+// z = { ort: traverse | matte | offen (ohne beides), strom: aus | ac, methode: pe | diff }
 function male(svg, z) {
   const t = (n) => svg.querySelector(`[data-t="${n}"]`), zeige = (n, x) => { t(n).style.display = x ? '' : 'none'; };
-  const ac = z.strom === 'ac', dc = z.strom === 'dc', trav = z.ort === 'traverse', pe = z.methode === 'pe', diff = z.methode === 'diff';
-  zeige('traverse', trav); zeige('matte', !trav); zeige('bruecke', dc);
+  const ac = z.strom === 'ac', trav = z.ort === 'traverse', pe = z.methode === 'pe', diff = z.methode === 'diff';
+  zeige('traverse', trav); zeige('matte', z.ort === 'matte');
   zeige('zpe', pe); zeige('tpe', pe); zeige('zdiff', diff); zeige('tdiff', diff);
   t('lampe').setAttribute('fill', ac ? '#fff3b0' : '#66717c');
-  t('wert').textContent = dc ? '48 MΩ' : ac ? (pe && trav ? '2 mA' : '6 mA') : '';
-  [t('p1').textContent, t('p2').textContent, t('p3').textContent] = dc ? ['500 V', 'Gleich-', 'spannung'] : ac ? ['230 V', 'Wechsel-', 'spannung'] : ['', '', ''];
+  t('wert').textContent = ac ? (pe && trav ? '2 mA' : '6 mA') : '';
+  [t('p1').textContent, t('p2').textContent, t('p3').textContent] = ac ? ['230 V', 'Wechsel-', 'spannung'] : ['', '', ''];
   t('iab').textContent = ac ? '6 mA' : ''; t('ipe').textContent = ac ? (trav ? '2 mA' : '6 mA') : ''; t('itr').textContent = ac && trav ? '4 mA' : '';
-  const rot = (d) => `<path class="fehler" d="${d}"/><path class="strom schnell" d="${d}"/>`;
-  t('fluss').innerHTML = dc ? `<path class="misst" d="${WEG.dc}"/>` : ac ? rot(WEG.pe) + (trav ? rot(WEG.traverse) : '') + rot(WEG.ab) + `<path class="strom" d="${WEG.last}"/>` : '';
+  // schmaler als die Leiter, damit deren Farben für die Abfrage sichtbar bleiben
+  const rot = (d) => `<path class="fehler" style="stroke-width:5" d="${d}"/><path class="strom schnell" style="stroke-width:2.5" d="${d}"/>`;
+  t('fluss').innerHTML = ac ? rot(WEG.pe) + (trav ? rot(WEG.traverse) : '') + rot(WEG.ab) + `<path class="strom" d="${WEG.last}"/>` : '';
 }
 
 // Zwei Bilder nebeneinander, je ein Knopf. faelle = [{ z, knopf, vorher, text }], ab = erster Platz in stand().gespielt
@@ -115,93 +129,129 @@ function zweiBilder(h, faelle, ab) {
   freigeben();
 }
 const druckZwei = (faelle, ab) => ({ el, stand }) => el.querySelectorAll('[data-bild]').forEach((b, k) => male(b.querySelector('svg'), { ...faelle[k].z, strom: stand().gespielt[ab + k] ? faelle[k].z.strom : 'aus' }));
-const bildHtml = (k, titel, bild, aufgaben, frei) => `<div data-bild="${k}"><h3>${titel}</h3>${bild}<div class="tun"><button data-an></button></div><p class="sagt" role="status"></p><fieldset data-aufg="${k}"${frei ? '' : ' disabled'}>${aufgaben}</fieldset></div>`;
+// wie = Erklärung über dem Bild
+const bildHtml = (k, titel, bild, aufgaben, frei, wie = '') => `<div data-bild="${k}"><h3>${titel}</h3>${wie && `<p class="wie">${wie}</p>`}${bild}<div class="tun"><button data-an></button></div><p class="sagt" role="status"></p><fieldset data-aufg="${k}"${frei ? '' : ' disabled'}>${aufgaben}</fieldset></div>`;
 
 // ---------- Seite 1 ----------
-const lueckentext = ({ feld }) => `<div class="text">
+// Abgeschalteter RCD, ohne Namen: Hebel unten auf 0, Prüftaste und Bemessungsfehlerstrom verraten ihn
+const rcdBild = `<svg class="piktogramm" style="max-width:230px" viewBox="0 0 230 300" role="img" aria-label="Schutzgerät im Verteiler mit Prüftaste und Aufdruck 0,03 A, der Hebel steht unten auf 0">
+  <path d="M0 128H230M0 172H230" stroke="#aab3bc" stroke-width="9"/><rect x="25" y="8" width="180" height="284" fill="#f7f9fa" stroke="#3a424b" stroke-width="4"/>
+  <path d="M25 58H205M25 242H205" stroke="#c3cbd3" stroke-width="3"/>${[[70, 33], [160, 33], [70, 267], [160, 267]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="14" fill="#aab3bc" stroke="#3a424b" stroke-width="3"/><path d="M${x - 9} ${y}H${x + 9}" stroke="#3a424b" stroke-width="3"/>`).join('')}
+  <rect x="44" y="76" width="52" height="148" fill="#cfd6dd" stroke="#3a424b" stroke-width="3"/><rect x="38" y="170" width="64" height="46" fill="#1565c0" stroke="#3a424b" stroke-width="3"/>
+  <text x="70" y="106" text-anchor="middle" font-size="22" font-weight="600" fill="${T}">I</text><text x="70" y="201" text-anchor="middle" font-size="24" font-weight="600" fill="#fff">0</text>
+  <text x="116" y="94" font-size="20" font-weight="600" fill="${T}">I<tspan font-size="14" dy="5">Δn</tspan></text><text x="116" y="120" font-size="20" font-weight="600" fill="${T}">0,03 A</text>
+  <rect x="122" y="150" width="44" height="40" fill="#ffc62b" stroke="#3a424b" stroke-width="3"/><text x="144" y="178" text-anchor="middle" font-size="22" font-weight="600" fill="${T}">T</text><text x="144" y="212" text-anchor="middle" font-size="16" fill="${T}">Prüftaste</text></svg>`;
+const lueckentext = ({ feld }) => `<div class="text">${rcdBild}
   <p>Du hast die Moving Heads nacheinander eingeschaltet. Beim letzten hat ${feld('n1')} abgeschaltet und die Bühne war dunkel. Er vergleicht den Strom im Außenleiter mit dem Strom im ${feld('n2')}. Sind beide nicht mehr gleich groß, fließt ein Teil des Stroms auf einem anderen Weg zurück.</p>
-  <p>In jedem Moving Head fließt im Betrieb ein kleiner Strom ${feld('n3')} ab. Hängen mehrere Geräte am selben RCD, dann ${feld('n4')} diese Ströme. Jedes Gerät für sich konntest du einschalten. Erst beim letzten wurde es dunkel, weil ${feld('n5')}.</p>
-  <p>Laut Prüfprotokoll haben alle Moving Heads bestanden. Sie wurden geprüft, während sie an der geerdeten Traverse hingen. Der Messwert im Protokoll war dadurch ${feld('n6')}.</p></div>`;
+  <p>In jedem Moving Head und in vielen anderen Geräten fließt im Betrieb ein kleiner Strom ${feld('n3')} ab. Hängen mehrere Geräte am selben RCD, dann ${feld('n4')} diese Ströme. Jedes Gerät für sich konntest du einschalten. Erst beim letzten wurde es dunkel, weil ${feld('n5')}.</p>
+  <p>Laut Prüfprotokoll haben alle Moving Heads bestanden. Sie wurden geprüft, während sie an der geerdeten Traverse hingen. Ein Teil des Stroms ist dabei über die Traverse zur Erde abgeflossen, ohne dass er gemessen wurde. Der Messwert im Protokoll war dadurch ${feld('n6')}.</p></div>`;
 
-// ---------- Seite 3: Aufbau ----------
+// ---------- Seite 3: Messverfahren ----------
+const VERFAHREN = [
+  { z: { ort: 'offen', strom: 'ac', methode: 'pe' }, knopf: 'Schutzleiterstrom messen', vorher: 'Der Moving Head ist angeschlossen, aber noch ohne Strom.',
+    text: 'Der Moving Head läuft. Über den Kondensator fließen 6 mA auf das Gehäuse und durch den Schutzleiter zur Erde. Genau dort sitzt die Messstelle. Das Messgerät zeigt 6 mA.' },
+  { z: { ort: 'offen', strom: 'ac', methode: 'diff' }, knopf: 'Differenzstrom messen', vorher: 'Derselbe Moving Head, aber eine andere Messstelle.',
+    text: 'Der Moving Head läuft. Im Außenleiter fließen 1,306 A hin, im Neutralleiter kommen nur 1,300 A zurück. Das Messgerät zeigt den Unterschied, also 6 mA.' },
+];
+const verfahren = ({ zeile, stand }) => { const g = stand().gespielt; return `<div class="abschnitt"><p>Am Netzeingang vieler Geräte sitzt ein Netzfilter, das Störungen abfängt. Darin verbindet ein Kondensator den Außenleiter mit dem Gehäuse. Wechselstrom kommt durch den Kondensator hindurch. Deshalb fließt bei solchen Geräten im Betrieb immer ein kleiner Strom zur Erde ab, der Ableitstrom.</p>
+    <p>Mit der Messung prüfst du, ob dieser Ableitstrom klein genug ist. Bei Schutzklasse I sind weniger als 3,5 mA erlaubt. Dafür gibt es zwei Messverfahren.</p></div><div class="paar">
+  ${bildHtml(0, 'Schutzleiterstrom', schaubild([[1, 170, 232], [2, 285, 262], [3, 190, 292]], false, 100), zeile(1, 'w1') + zeile(2, 'w2') + zeile(3, 'w3') + zeile('', 'w5', 'Das Messgerät misst den Strom') + zeile('', 'w4', 'Der Schutzleiterstrom ist'), g[0],
+    'Das Messgerät misst direkt an einer Stelle: Es zeigt den Strom, der vom Gehäuse durch den Schutzleiter zur Erde fließt.')}
+  ${bildHtml(1, 'Differenzstrom', schaubild([], false, 100), zeile('', 'w6', 'Der Differenzstrom ist') + zeile('', 'w7', 'Der Strom, der im Neutralleiter fehlt, ist') + zeile('', 'w8', 'Ohne Ableitstrom zeigt das Messgerät'), g[1],
+    'Das Messgerät misst an Außenleiter und Neutralleiter zusammen: Es vergleicht den Strom, der hinfließt, mit dem Strom, der zurückkommt.')}</div>
+  <fieldset data-aufg="2" class="fragen" style="margin-top:26px"${g[0] && g[1] ? '' : ' disabled'}>${zeile('', 'w9', 'Warum läuft das Gerät bei beiden Messungen mit Netzspannung?')}${zeile('', 'w10', 'Warum misst du vorher den Schutzleiterwiderstand?')}</fieldset>`; };
+
+// ---------- Seite 4: Aufbau ----------
 const AUFBAU = [
-  { z: { ort: 'traverse', strom: 'ac', methode: 'pe' }, knopf: 'Messung starten', vorher: 'So wurden die Moving Heads geprüft: Sie hingen an der Traverse.',
-    text: 'Das Messgerät zeigt 2 mA. Im Gerät fließen aber 6 mA ab. Der größere Teil nimmt den Weg über den Haken und die Traverse zur Erde. Davon merkt das Messgerät nichts.' },
-  { z: { ort: 'matte', strom: 'ac', methode: 'pe' }, knopf: 'Messung starten', vorher: 'Derselbe Moving Head steht jetzt auf einer Gummimatte und berührt nichts Geerdetes.',
+  { z: { ort: 'traverse', strom: 'ac', methode: 'pe' }, knopf: 'Schutzleiterstrom messen', vorher: 'So wurden die Moving Heads geprüft: Sie hingen an der Traverse.',
+    text: 'Das Messgerät zeigt 2 mA. Im Gerät fließen aber 6 mA ab. Der größere Teil nimmt den Weg über den Haken und die Traverse zur Erde. Dieser Strom fließt nicht durch das Messgerät und wird deshalb nicht gemessen.' },
+  { z: { ort: 'matte', strom: 'ac', methode: 'pe' }, knopf: 'Schutzleiterstrom messen', vorher: 'Derselbe Moving Head steht jetzt auf einer Gummimatte und berührt nichts Geerdetes.',
     text: 'Das Messgerät zeigt 6 mA. Der Strom hat nur noch den Weg über den Schutzleiter, deshalb wird er vollständig gemessen.' },
 ];
-const aufbau = ({ zeile, stand }) => { const g = stand().gespielt; return `<div class="abschnitt"><p>Das Prüfgerät misst hier direkt im Schutzleiter. Der Moving Head läuft dabei mit Netzspannung. Erlaubt sind weniger als 3,5 mA.</p></div><div class="paar">
-  ${bildHtml(0, 'An der Traverse', schaubild([[1, 620, 44]], false), zeile(1, 'u1') + zeile('', 'u2', 'Der Ableitstrom fließt zur Erde') + zeile('', 'u3', 'Das Messgerät zeigt'), g[0])}
-  ${bildHtml(1, 'Isoliert aufgestellt', schaubild([[2, 610, 446]], false), zeile(2, 'u4') + zeile('', 'u5', 'Der Ableitstrom fließt zur Erde') + zeile('', 'u6', 'Wie entscheidest du?'), g[1])}</div>`; };
+const aufbau = ({ zeile, stand }) => { const g = stand().gespielt; return `<div class="abschnitt"><p>Bei der Prüfung der Moving Heads wurde der Schutzleiterstrom gemessen. Das Messverfahren war richtig, der Aufbau war falsch. Erlaubt sind weniger als 3,5 mA.</p></div><div class="paar">
+  ${bildHtml(0, 'Falscher Aufbau: an der geerdeten Traverse', schaubild([[1, 620, 44], [2, 190, 292], [3, 170, 232], [4, 285, 262]], false), zeile(1, 'u1') + zeile(2, 'u7') + zeile(3, 'u8') + zeile(4, 'u9') + zeile('', 'u2', 'Der Ableitstrom fließt zur Erde') + zeile('', 'u3', 'Das Messgerät zeigt'), g[2])}
+  ${bildHtml(1, 'Richtiger Aufbau: isoliert aufgestellt', schaubild([[5, 610, 446]], false), zeile(5, 'u4') + zeile('', 'u5', 'Der Ableitstrom fließt zur Erde') + zeile('', 'u6', 'Wie entscheidest du?'), g[3])}</div>`; };
 
-// ---------- Seite 4: Netzspannung ----------
-const NETZ = [
-  { z: { ort: 'matte', strom: 'dc' }, knopf: 'Isolation messen', vorher: 'Das Gerät ist eingeschaltet, liegt aber nicht an Netzspannung.',
-    text: 'Das Prüfgerät zeigt 48 MΩ, ein sehr guter Wert. Der Gleichstrom kommt nur bis zum Kondensator.' },
-  { z: { ort: 'matte', strom: 'ac', methode: 'pe' }, knopf: 'Im Betrieb messen', vorher: 'Das Gerät wird mit Netzspannung betrieben.',
-    text: 'Das Gerät läuft. Der Wechselstrom kommt durch den Kondensator, 6 mA fließen über den Schutzleiter ab.' },
-];
-const netz = ({ zeile, stand }) => { const g = stand().gespielt; return `<div class="abschnitt"><p>In vielen Geräten sitzt am Netzeingang ein Netzfilter, das Störungen abfängt. Darin steckt ein Kondensator zwischen Außenleiter und Gehäuse. Ein Kondensator lässt Wechselstrom durch und sperrt Gleichstrom. Ein kleiner Ableitstrom ist deshalb auch bei einem heilen Gerät normal.</p>
-    <p>In diese Moving Heads wurde bei einer Reparatur ein zu großer Kondensator eingebaut.</p></div><div class="paar">
-  ${bildHtml(0, 'Isolationsmessung', schaubild([], true, 100), zeile('', 'w1', 'Warum fließt kein Strom zum Gehäuse?') + zeile('', 'w2', 'Was bedeutet der gute Wert dieser Messung?'), g[2])}
-  ${bildHtml(1, 'Messung im Betrieb', schaubild([], true, 100), zeile('', 'w3', 'Was ist anders als bei der Isolationsmessung?') + zeile('', 'w4', 'Warum muss das Gerät eingeschaltet sein?') + zeile('', 'w5', 'Warum misst du vorher den Schutzleiterwiderstand?'), g[3])}</div>`; };
-
-// ---------- Seite 5: zwei Methoden ----------
-const METHODEN = [['pe', 'Im Schutzleiter messen'], ['diff', 'Differenz messen']], ORTE = [['matte', 'Gummimatte'], ['traverse', 'Traverse']];
-const PLATZ = 4;                          // stand().gespielt[4] = alle vier Messungen gemacht
-const methoden = ({ zeile, stand }) => `<div class="abschnitt"><p>Den Ableitstrom kannst du auf zwei Wegen bestimmen. Entweder misst du den Strom direkt im Schutzleiter oder du vergleichst den Strom im Außenleiter mit dem Strom im Neutralleiter. Was im Neutralleiter fehlt, ist auf einem anderen Weg abgeflossen.</p></div>
-  <div class="paar abzweig"><div>${schaubild()}<div class="tun">${METHODEN.map(([m, t]) => `<button data-methode="${m}">${t}</button>`).join('')}<button data-ort></button></div><p class="sagt" role="status"></p></div>
-    <div><table class="klassen"><tr><th>Aufbau</th><th>Schutzleiterstrom</th><th>Differenzstrom</th></tr>${ORTE.map(([o, t]) => `<tr><td>${t}</td>${METHODEN.map(([m]) => `<td data-erg="${o}-${m}"></td>`).join('')}</tr>`).join('')}</table></div></div>
-  <fieldset data-aufg="0" class="fragen" style="margin-top:26px"${stand().gespielt[PLATZ] ? '' : ' disabled'}>${zeile('', 'd1', 'Der Schutzleiterstrom ist')}${zeile('', 'd2', 'Der Differenzstrom ist')}${zeile('', 'd3', 'Was haben beide gemeinsam?')}${zeile('', 'd4', 'Wann zeigen beide verschiedene Werte?')}${zeile('', 'd5', 'Warum stehen beide im Ablaufdiagramm im selben Feld?')}</fieldset>`;
-const ergebnis = (o, m) => o === 'traverse' && m === 'pe' ? '2 mA' : '6 mA';
-function methodenStart(h) {
-  const { el, stand, speichere } = h, svg = el.querySelector('svg'), sagt = el.querySelector('.sagt'), ortKnopf = el.querySelector('[data-ort]');
-  const alle = ORTE.flatMap(([o]) => METHODEN.map(([m]) => `${o}-${m}`)), getan = new Set(stand().gespielt[PLATZ] ? alle : []);
-  const z = { ort: 'matte', strom: 'aus', methode: null };
+// ---------- Seite 5: Vergleich ----------
+// Messungen der Reihe nach: messen, Wert ablesen, selbst eintragen, prüfen. Erst mit dem richtigen Wert geht es weiter.
+const METHODEN = [['pe', 'Schutzleiterstrom messen'], ['diff', 'Differenzstrom messen']], ORTE = [['matte', 'isoliert auf der Gummimatte'], ['traverse', 'an der geerdeten Traverse']];
+const SCHRITTE = [['matte', 'pe', 't1'], ['matte', 'diff', 't2'], ['traverse', 'pe', 't3'], ['traverse', 'diff', 't4']];
+const PLATZ = 4;                          // stand().gespielt[4] = alle Messwerte richtig eingetragen, stand().extra.schritt = Anzahl der richtigen
+const vergleich = ({ feld, zeile, stand }) => `<div class="abschnitt"><p>Hier misst du am selben Moving Head mit beiden Verfahren, erst isoliert aufgestellt und dann an der geerdeten Traverse.<b class="tu">Miss, lies den Wert am Messgerät ab und trage ihn in die Tabelle ein.</b></p></div>
+  <div class="paar abzweig"><div>${schaubild([[1, 285, 262], [2, 190, 292], [3, 170, 232]])}<div class="tun">${METHODEN.map(([m, t]) => `<button data-methode="${m}">${t}</button>`).join('')}<button data-ort></button></div><p class="sagt" role="status"></p></div>
+    <div><table class="klassen"><tr><th>Aufbau</th><th>Schutzleiterstrom</th><th>Differenzstrom</th></tr>${ORTE.map(([o, t]) => `<tr><td>${t}</td>${SCHRITTE.filter(x => x[0] === o).map(x => `<td style="white-space:nowrap">${feld(x[2])}</td>`).join('')}</tr>`).join('')}</table>
+      <div class="tun" style="align-items:center"><button data-wert>Messwert prüfen</button><span data-wertstatus role="status"></span></div></div></div>
+  <fieldset data-aufg="0" style="margin-top:26px"${stand().gespielt[PLATZ] ? '' : ' disabled'}>${zeile(1, 'c1')}${zeile(2, 'c2')}${zeile(3, 'c3')}<div class="fragen" style="margin-top:20px">${zeile('', 'd1', 'Warum zeigen beide Verfahren auf der Gummimatte denselben Wert?')}${zeile('', 'd2', 'Warum ist der gemessene Schutzleiterstrom an der Traverse kleiner?')}${zeile('', 'd3', 'Warum bleibt der Differenzstrom an der Traverse gleich?')}${zeile('', 'd4', 'Warum darfst du dir eines der beiden Verfahren aussuchen?')}${zeile('', 'd5', 'Wann nimmst du besser den Differenzstrom?')}</div></fieldset>`;
+function vergleichStart(h) {
+  const { el, stand, speichere } = h, svg = el.querySelector('[data-schau]'), sagt = el.querySelector('.sagt'), ortKnopf = el.querySelector('[data-ort]');
+  const pruefKnopf = el.querySelector('[data-wert]'), status = el.querySelector('[data-wertstatus]'), eingabe = (id) => el.querySelector(`[data-f="${id}"]`);
+  const schritt = () => stand().extra.schritt || 0;
+  const z = { ort: (SCHRITTE[schritt()] || SCHRITTE[0])[0], strom: 'aus', methode: null };
+  const steht = () => z.ort === 'matte' ? 'Der Moving Head steht auf der Gummimatte.' : 'Der Moving Head hängt an der geerdeten Traverse.';
   const zeige = (text, tu = '') => {
+    const n = schritt(), dran = SCHRITTE[n], gemessen = !!dran && z.ort === dran[0] && z.methode === dran[1];
     male(svg, z); sagt.innerHTML = text + (tu && `<b class="tu">${tu}</b>`);
     ortKnopf.textContent = z.ort === 'matte' ? 'An die Traverse hängen' : 'Auf die Gummimatte stellen';
-    el.querySelectorAll('[data-erg]').forEach(e => { e.textContent = getan.has(e.dataset.erg) ? ergebnis(...e.dataset.erg.split('-')) : ''; });
-    const hierFehlt = METHODEN.filter(([m]) => !getan.has(`${z.ort}-${m}`)).map(([m]) => m);
-    el.querySelectorAll('[data-methode]').forEach(b => b.classList.toggle('blinkt', hierFehlt[0] === b.dataset.methode));
-    ortKnopf.classList.toggle('blinkt', !hierFehlt.length && getan.size < alle.length);
+    ortKnopf.disabled = !!dran && z.ort === dran[0]; ortKnopf.classList.toggle('blinkt', !!dran && z.ort !== dran[0]);
+    el.querySelectorAll('[data-methode]').forEach(b => {
+      const jetzt = !!dran && z.ort === dran[0] && b.dataset.methode === dran[1];
+      b.disabled = !!dran && !jetzt; b.classList.toggle('blinkt', jetzt && !gemessen);
+    });
+    SCHRITTE.forEach(([, , id], i) => { eingabe(id).disabled = i !== n || !gemessen; });
+    pruefKnopf.disabled = !gemessen;
     h.freigeben([!!stand().gespielt[PLATZ]]);
   };
   el.querySelectorAll('[data-methode]').forEach(b => { b.onclick = () => {
-    z.methode = b.dataset.methode; z.strom = 'ac'; getan.add(`${z.ort}-${z.methode}`);
-    if (getan.size === alle.length) { const s = stand(); s.gespielt[PLATZ] = true; speichere(s); }
-    zeige(z.methode === 'diff' ? 'Das Messgerät umfasst Außenleiter und Neutralleiter gemeinsam. Im Neutralleiter fehlen 6 mA.' + (z.ort === 'traverse' ? ' Auf welchem Weg sie abfließen, spielt keine Rolle.' : '')
-      : z.ort === 'traverse' ? 'Im Schutzleiter fließen nur 2 mA. Der Rest geht über die Traverse.' : 'Im Schutzleiter fließen die ganzen 6 mA.');
+    z.methode = b.dataset.methode; z.strom = 'ac'; status.textContent = '';
+    zeige(z.methode === 'pe' ? 'Die Messstelle liegt am Schutzleiter.' : 'Die Messstelle umfasst Außenleiter und Neutralleiter gemeinsam.', SCHRITTE[schritt()] ? 'Trage den Messwert in die Tabelle ein.' : '');
+    const dran = SCHRITTE[schritt()]; if (dran) eingabe(dran[2]).focus({ preventScroll: true });
   }; });
-  ortKnopf.onclick = () => { z.ort = z.ort === 'matte' ? 'traverse' : 'matte'; z.strom = 'aus'; z.methode = null; zeige(z.ort === 'matte' ? 'Der Moving Head steht auf der Gummimatte.' : 'Der Moving Head hängt an der geerdeten Traverse.'); };
-  zeige('Der Moving Head steht auf der Gummimatte.', 'Miss mit beiden Methoden, erst auf der Matte und dann an der Traverse.');
+  ortKnopf.onclick = () => { z.ort = z.ort === 'matte' ? 'traverse' : 'matte'; z.strom = 'aus'; z.methode = null; status.textContent = ''; zeige(steht(), SCHRITTE[schritt()] ? 'Miss den Schutzleiterstrom.' : ''); };
+  pruefKnopf.onclick = () => {
+    const n = schritt(), id = SCHRITTE[n][2], r = h.pruefe([id])[id];
+    if (r !== 'ok') { status.textContent = r === 'leer' ? 'Trage zuerst den Messwert ein.' : 'Das stimmt noch nicht. Lies die Anzeige am Messgerät ab.'; return; }
+    const s = stand(); s.extra.schritt = n + 1; if (n + 1 === SCHRITTE.length) s.gespielt[PLATZ] = true; speichere(s);
+    status.textContent = 'Richtig.';
+    zeige('Der Messwert steht in der Tabelle.', ['Miss jetzt den Differenzstrom.', 'Hänge den Moving Head an die Traverse.', 'Miss jetzt den Differenzstrom.', 'Vergleiche die Messwerte und beantworte die Fragen.'][n]);
+  };
+  SCHRITTE.forEach(([, , id], i) => { eingabe(id).onkeydown = (e) => { if (e.key === 'Enter' && !pruefKnopf.disabled) pruefKnopf.click(); }; if (i < schritt()) h.pruefe([id]); });
+  zeige(steht(), ['Miss zuerst den Schutzleiterstrom.', 'Miss jetzt den Differenzstrom.', 'Miss den Schutzleiterstrom.', 'Miss jetzt den Differenzstrom.'][schritt()] || '');
 }
-function methodenDruck({ el, stand }) {
-  const an = !!stand().gespielt[PLATZ];
-  male(el.querySelector('svg'), { ort: 'traverse', strom: an ? 'ac' : 'aus', methode: 'diff' });
-  el.querySelectorAll('[data-erg]').forEach(e => { e.textContent = an ? ergebnis(...e.dataset.erg.split('-')) : ''; });
-}
+const vergleichDruck = ({ el, stand }) => male(el.querySelector('[data-schau]'), { ort: 'traverse', strom: stand().gespielt[PLATZ] ? 'ac' : 'aus', methode: 'diff' });
 
 // ---------- Seite 6 ----------
-const anwenden = (h) => { const { feld, freitext } = h; return `<div class="abschnitt"><h3>Welche Methode passt?</h3><p>Die Geräte werden dort geprüft, wo sie gerade stehen oder hängen.<b class="tu">Kreuze an, welche Methode den ganzen Ableitstrom zeigt.</b></p>${einordnen.html(h, 'y', ['Gerät', ...WAHL], LAGEN)}</div>
+const anwenden = (h) => { const { feld, freitext } = h; return `<div class="abschnitt"><h3>Welches Messverfahren passt?</h3><p>Die Geräte werden dort geprüft, wo sie gerade stehen oder hängen.<b class="tu">Kreuze an, welches Messverfahren den ganzen Ableitstrom zeigt.</b></p>${einordnen.html(h, 'y', ['Gerät', ...WAHL], LAGEN)}</div>
   <div class="rechnung">
     <div><div><h3>Differenzstrom berechnen</h3><p>An einem Scheinwerfer mit Schutzklasse I misst du im Außenleiter 1,3042 A und im Neutralleiter 1,3000 A. Erlaubt sind weniger als 3,5 mA.<b class="tu">Berechne den Differenzstrom und entscheide.</b></p><details><summary>Formel</summary>Differenzstrom = Strom im Außenleiter − Strom im Neutralleiter, 1 A = 1000 mA</details></div><div class="erg">${feld('x1')}<small>Das Gerät ${feld('x2')}</small></div></div>
-    <div><div><h3>Zurück zum Blackout</h3><p>Auf der Bühne standen 4 Moving Heads mit je 6 mA Ableitstrom an einem RCD mit 30 mA. Ein solcher RCD löst spätestens bei 30 mA aus, er darf aber schon ab 15 mA auslösen.<b class="tu">Berechne den gesamten Ableitstrom.</b><b class="tu">Bestimme, wie viele dieser Moving Heads höchstens an den RCD dürfen, damit er sicher nicht auslöst.</b></p></div><div class="erg"><small>gesamter Ableitstrom</small>${feld('x3')}<small>höchstens</small>${feld('x4')}</div></div>
+    <div><div><h3>Ableitstrom auf der Bühne</h3><p>Auf der Bühne waren 4 Moving Heads mit je 6 mA Ableitstrom an einem RCD mit 30 mA angeschlossen.<b class="tu">Berechne den gesamten Ableitstrom.</b></p></div><div class="erg">${feld('x3')}</div></div>
+    <div><div><h3>Geräte am Grenzwert</h3><p>Die Moving Heads liegen über dem Grenzwert. Sie werden aussortiert und dürfen nicht mehr benutzt werden. Aber auch bei Geräten, die bestanden haben, addieren sich die Ableitströme. Ein RCD mit 30 mA darf schon ab 15 mA auslösen. Rechne mit Geräten, die gerade noch bestehen, also mit rund 3,5 mA je Gerät.<b class="tu">Berechne, wie viele dieser Geräte du höchstens an den RCD anschließen kannst, damit er sicher nicht auslöst.</b></p></div><div class="erg"><small>höchstens</small>${feld('x4')}</div></div>
   </div>
-  ${freitext('Erkläre in eigenen Worten <b>(ohne KI!)</b>, warum ein Gerät isoliert stehen muss, wenn du den Schutzleiterstrom direkt misst und warum das beim Differenzstrom nicht nötig ist.')}`; };
+  ${freitext('Erkläre in eigenen Worten <b>(ohne KI!)</b>, was der Schutzleiterstrom ist und was du beim Messen beachten musst.')}
+  ${freitext('Erkläre in eigenen Worten <b>(ohne KI!)</b>, was der Differenzstrom ist und wie er gemessen wird.', 'frei2')}`; };
+
+// Version 2: Seite Messverfahren vor dem Aufbau statt Betrieb, Vergleich mit eigenen Eintragungen, neue Rechnung und zwei Freitexte.
+function migriere(alt, neu, merke) {
+  const s = { ...neu, unfall: !!alt.unfall, war: !!alt.war };
+  if (alt.v !== 1) return s;
+  if (alt.werte?.frei) merke('');
+  const g = Array.isArray(alt.geloest) ? alt.geloest : [];
+  return { ...s, seite: Math.min(alt.seite || 0, 2), geloest: [!!g[0], !!g[1]], treffer: alt.treffer || [], sperreBis: alt.sperreBis || 0,
+    werte: Object.fromEntries(Object.entries(alt.werte || {}).filter(([k]) => /^(n|u|y)\d|^x[123]$/.test(k))) };
+}
 
 window.LF2.r3.ableitstrom = baue({
-  id: 'ableitstrom', titel: 'Schutzleiterstrom und Differenzstrom', datei: 'Schutzleiterstrom_Differenzstrom', version: 1, felder: FELDER,
-  zaehler: { blackouts: 0, lueckentext: 0, messung: 0, aufbau: 0, netzspannung: 0, methoden: 0, anwenden: 0 }, unfallZaehler: 'blackouts',
+  id: 'ableitstrom', titel: 'Schutzleiterstrom und Differenzstrom', datei: 'Schutzleiterstrom_Differenzstrom', version: 2, migriere, felder: FELDER,
+  zaehler: { blackouts: 0, lueckentext: 0, messung: 0, verfahren: 0, aufbau: 0, vergleich: 0, anwenden: 0 }, unfallZaehler: 'blackouts',
   seiten: [
     { titel: 'Warum war es plötzlich dunkel?', kurz: 'Blackout', zaehler: 'lueckentext', felder: mit('n'), html: lueckentext },
-    { titel: 'Welche Messung hätte den Blackout verhindert?', kurz: 'Messung', zaehler: 'messung', felder: [], messung: {
-      richtig: [2], text: 'Die Moving Heads haben Schutzklasse I. Gesucht ist die Messung, die zeigt, wie viel Strom im laufenden Betrieb insgesamt aus dem Gerät zur Erde abfließt.<b class="tu">Klicke die Messung im Ablaufdiagramm an.</b>',
-      binde: 'Schutzleiterstrom und Differenzstrom misst du mit Netzspannung, während das Gerät läuft. Beide zeigen, wie viel Strom zur Erde abfließt. Richtig gemessen wären die Moving Heads durchgefallen.' } },
-    { titel: 'Der Aufbau entscheidet', kurz: 'Aufbau', zaehler: 'aufbau', felder: mit('u'), html: aufbau, gespielt: [0, 1], start: (h) => zweiBilder(h, AUFBAU, 0), druck: druckZwei(AUFBAU, 0), muster: (s) => { s.gespielt[0] = s.gespielt[1] = true; } },
-    { titel: 'Warum unter Netzspannung?', kurz: 'Betrieb', zaehler: 'netzspannung', felder: mit('w'), html: netz, gespielt: [2, 3], start: (h) => zweiBilder(h, NETZ, 2), druck: druckZwei(NETZ, 2), muster: (s) => { s.gespielt[2] = s.gespielt[3] = true; } },
-    { titel: 'Zwei Wege, ein Strom', kurz: 'Vergleich', zaehler: 'methoden', felder: mit('d'), html: methoden, gespielt: [PLATZ], start: methodenStart, druck: methodenDruck, muster: (s) => { s.gespielt[PLATZ] = true; } },
-    { titel: 'Jetzt entscheidest du', kurz: 'Anwenden', zaehler: 'anwenden', felder: mit('x', 'y'), html: anwenden, start: einordnen.start },
+    { titel: 'Welche Messung wurde falsch durchgeführt?', kurz: 'Messung', zaehler: 'messung', felder: [], messung: {
+      richtig: [2], text: 'Die Moving Heads haben Schutzklasse I. Laut Protokoll wurde jede nötige Messung durchgeführt. Eine davon wurde aber falsch durchgeführt, weil die Geräte dabei an der geerdeten Traverse hingen. Der Messwert war dadurch zu klein. Es ist die Messung, die zeigen soll, wie viel Strom im laufenden Betrieb aus dem Gerät zur Erde abfließt.<b class="tu">Klicke die falsch durchgeführte Messung im Ablaufdiagramm an.</b>',
+      binde: 'Hier wurde der Schutzleiterstrom gemessen, aber mit falschem Aufbau. Ein Teil des Stroms floss über die geerdete Traverse ab und wurde nicht gemessen. Richtig gemessen wären die Moving Heads durchgefallen. Im selben Feld steht auch der Differenzstrom. Beide Messverfahren lernst du jetzt kennen.' } },
+    { titel: 'Schutzleiterstrom und Differenzstrom messen', kurz: 'Messverfahren', zaehler: 'verfahren', felder: mit('w'), html: verfahren, gespielt: [0, 1], start: (h) => zweiBilder(h, VERFAHREN, 0), druck: druckZwei(VERFAHREN, 0), muster: (s) => { s.gespielt[0] = s.gespielt[1] = true; } },
+    { titel: 'Aufbau beim Messen des Schutzleiterstroms', kurz: 'Aufbau', zaehler: 'aufbau', felder: mit('u'), html: aufbau, gespielt: [2, 3], start: (h) => zweiBilder(h, AUFBAU, 2), druck: druckZwei(AUFBAU, 2), muster: (s) => { s.gespielt[2] = s.gespielt[3] = true; } },
+    { titel: 'Schutzleiterstrom vs. Differenzstrom', kurz: 'Vergleich', zaehler: 'vergleich', felder: mit('t', 'c', 'd'), html: vergleich, gespielt: [PLATZ], start: vergleichStart, druck: vergleichDruck,
+      leeren: (s) => { s.extra = {}; }, muster: (s) => { s.gespielt[PLATZ] = true; s.extra.schritt = SCHRITTE.length; } },
+    { titel: 'Messverfahren auswählen und Ableitströme berechnen', kurz: 'Anwenden', zaehler: 'anwenden', felder: mit('x', 'y'), html: anwenden, start: einordnen.start },
   ],
 });
 })();

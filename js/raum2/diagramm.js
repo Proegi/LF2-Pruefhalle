@@ -52,7 +52,8 @@ function nummer(x, mx, my, n, r = 34) {
   x.restore();
 }
 
-function zeichneFluss() {
+// tafel = false: ohne den Hinweis auf die Erklärtafel, die nur in der Prüfhalle danebenhängt
+function zeichneFluss(tafel = true) {
   const c = document.createElement('canvas'); c.width = 2400; c.height = 2050;
   const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
@@ -94,7 +95,7 @@ function zeichneFluss() {
   kasten(x, sk3, yIso, 440, KH, ['Isolationswiderstand', '> 0,25 MΩ'], { titel: 42 });
   // Hinweis und Quelle
   x.fillStyle = '#333'; x.font = 'bold 44px Arial'; x.textAlign = 'right';
-  x.fillText('* , 1 , 2 , 3: Erklärung auf der Tafel daneben', 2360, 1800);
+  if (tafel) x.fillText('* , 1 , 2 , 3: Erklärung auf der Tafel daneben', 2360, 1800);
   x.font = '30px Arial'; x.fillText(QUELLE, 2360, 2010);
   return c;
 }
@@ -126,7 +127,9 @@ function zeichneErklaerung() {
 
 let cache = null;
 function bilder() { return cache ||= { fluss: zeichneFluss(), erkl: zeichneErklaerung() }; }
+let ohne = null;
+function ohneTafel() { return ohne ||= zeichneFluss(false); }    // für Raum 3
 
 window.LF2.r2 = window.LF2.r2 || {};
-Object.assign(window.LF2.r2, { diagramm: { bilder, erklaerungHtml } });
+Object.assign(window.LF2.r2, { diagramm: { bilder, ohneTafel, erklaerungHtml } });
 })();

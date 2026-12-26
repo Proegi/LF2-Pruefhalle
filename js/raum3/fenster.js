@@ -12,7 +12,7 @@
 //             messung: { richtig: [Nummern in KAESTEN], text, binde } statt html = Messung im Ablaufdiagramm anklicken
 // }
 // Aufgaben erst nach dem Durchspielen freigeben: <fieldset data-aufg="0"> ... und h.freigeben([true, false, ...]).
-// Freitext: <textarea data-frei>, ungeprüft, landet als antwort in der Statistik.
+// Freitext: h.freitext(frage, id), ungeprüft. id = frei (Standard), frei2, ..., landet als antwort, antwort2, ... in der Statistik.
 // Zwischenstände einer Seite: stand().extra (frei belegbar). seiten[].geprueft(h, { id: ok | falsch | leer }) läuft bei jedem Prüfen,
 // seiten[].leeren(stand) bei "Seite leeren", h.pruefe(ids) prüft und markiert einzelne Felder (eigener Prüfknopf in der Seite).
 // Diagramm nach der Lösung: <div data-fazit></div>, dorthin wird gescrollt.
@@ -201,6 +201,7 @@ const CSS = `
 .sl .einordnen td[data-wahl]:hover i{background:#e3e8ed}
 .sl .einordnen td[data-wahl]:focus-visible{outline:3px solid #f39100;outline-offset:-3px}
 .sl .einordnen i{display:inline-block;width:28px;height:28px;border:2px solid #7b8794;background:#fff;font-style:normal;font-weight:600;font-size:20px;line-height:28px;vertical-align:middle}
+.sl .paar .wie{margin:0 0 12px}
 .sl .fragen .zeile{grid-template-columns:minmax(0,1fr);gap:4px;margin:0 0 18px}
 .sl .abschnitt{margin:0 0 34px}
 .sl .abschnitt>p{max-width:52em;margin:0 0 14px}
@@ -222,7 +223,7 @@ const CSS = `
   #druck .piktogramm{float:right;width:62mm;max-width:none;margin:0 0 4mm 7mm}
   #druck .paar{display:block}
   #druck .paar>div{display:grid;grid-template-columns:104mm minmax(0,1fr);column-gap:6mm;align-items:start;break-inside:avoid;margin:0 0 7mm}
-  #druck .paar h3{grid-column:1/-1}
+  #druck .paar :is(h3,.wie){grid-column:1/-1}
   #druck .paar.abzweig{display:grid;grid-template-columns:108mm minmax(0,1fr);gap:6mm;align-items:center;break-inside:avoid;margin:0 0 5mm}
   #druck .paar.abzweig>div{display:block;margin:0}
   #druck .einordnen{break-inside:avoid}
@@ -292,7 +293,7 @@ function baue(def) {
     const st = lesen('r3_statistik', {}), e = st[def.id] = { ...def.zaehler, debug: 0, ...st[def.id] };
     e[was]++; schreiben('r3_statistik', st);
   }
-  function merke(text) { const st = lesen('r3_statistik', {}); st[def.id] = { ...st[def.id], antwort: text }; schreiben('r3_statistik', st); }
+  function merke(text, id = 'frei') { const st = lesen('r3_statistik', {}); st[def.id] = { ...st[def.id], ['antwort' + id.slice(4)]: text }; schreiben('r3_statistik', st); }
   function unfall() { const s = stand(); s.unfall = s.war = true; speichere(s); zaehle(def.unfallZaehler); }
   function bewerte(id, v) {
     if (v === undefined || String(v).trim() === '') return 'leer';
@@ -316,7 +317,7 @@ function baue(def) {
     const s = stand(), thema = MESS < 0 || !!s.geloest[MESS];
     const wert = (t) => t ? `<span class="wert">${esc(t)}</span>` : '<span class="wert offen"></span>';
     const feld = (id) => { const f = FELDER[id], w = s.werte[id] ?? ''; return f.o ? wert(w === '' ? '' : f.o[Number(w)]) : `${wert(w)} ${f.e}`; };
-    const freitext = (frage) => `<div class="frei"><span>${frage}</span><div class="antwort${s.werte.frei ? '' : ' offen'}">${s.werte.frei ? esc(s.werte.frei) : '<i></i>'.repeat(5)}</div></div>`;
+    const freitext = (frage, id = 'frei') => `<div class="frei"><span>${frage}</span><div class="antwort${s.werte[id] ? '' : ' offen'}">${s.werte[id] ? esc(s.werte[id]) : '<i></i>'.repeat(5)}</div></div>`;
     const blatt = document.createElement('div'); blatt.className = 'sl r3druck';
     blatt.innerHTML = `<div class="kopf">${thema ? def.titel : 'Versuchsbühne'}</div>`;
     SEITEN.forEach((S, i) => {
@@ -324,7 +325,7 @@ function baue(def) {
       const el = document.createElement('section'), fertig = !!s.geloest[i], m = S.messung;
       const h = { el, uhren: [], stand, speichere: () => {}, feld, zeile: zeileMit(feld), freitext, freigeben: () => {} };
       el.innerHTML = `<h2>${S.titel}</h2>` + (!m ? S.html(h) : `<p>${m.text}</p>
-        <div class="plan"><img alt="" src="${window.LF2.r2.diagramm.bilder().fluss.toDataURL()}">${(fertig ? m.richtig : s.treffer).map(k => { const [, x, y, w, hoehe] = KAESTEN[k]; return `<i style="left:${(x - w / 2) / BILD[0] * 100}%;top:${(y - hoehe / 2) / BILD[1] * 100}%;width:${w / BILD[0] * 100}%;height:${hoehe / BILD[1] * 100}%"></i>`; }).join('')}</div>
+        <div class="plan"><img alt="" src="${window.LF2.r2.diagramm.ohneTafel().toDataURL()}">${(fertig ? m.richtig : s.treffer).map(k => { const [, x, y, w, hoehe] = KAESTEN[k]; return `<i style="left:${(x - w / 2) / BILD[0] * 100}%;top:${(y - hoehe / 2) / BILD[1] * 100}%;width:${w / BILD[0] * 100}%;height:${hoehe / BILD[1] * 100}%"></i>`; }).join('')}</div>
         ${fertig ? `<p>${m.binde}</p>` : ''}<div class="messliste">${MESSUNGEN.map(([t, wie, was]) => `<p><strong>${t}</strong>${wie} Gemessen wird: ${was}</p>`).join('')}</div>`);
       S.druck?.(h, fertig);
       el.querySelectorAll('[hidden]').forEach(x => x.remove());
@@ -346,7 +347,7 @@ function baue(def) {
       if (!f.o) return `<input type="text" inputmode="decimal" autocomplete="off" data-f="${id}" aria-label="Ergebnis in ${f.e}" value="${esc(w)}"> ${f.e}`;
       return `<select data-f="${id}" aria-label="Auswahl"><option value="">bitte wählen</option>${f.o.map((o, i) => `<option value="${i}"${String(w) === String(i) ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
     };
-    const freitext = (frage) => `<label class="frei"><span>${frage}</span><textarea data-frei>${esc(stand().werte.frei)}</textarea></label>`;
+    const freitext = (frage, id = 'frei') => `<label class="frei"><span>${frage}</span><textarea data-frei="${id}">${esc(stand().werte[id])}</textarea></label>`;
     function freigeben(liste) {
       liste.forEach((x, i) => { el.querySelector(`[data-aufg="${i}"]`).disabled = !x; });
       el.querySelector('[data-pruefen]').disabled = !liste.every(Boolean);
@@ -357,7 +358,7 @@ function baue(def) {
     }
 
     // ---------- Messung im Ablaufdiagramm anklicken, nach einem Fehler gesperrt (auch nach dem Schließen) ----------
-    const messungHtml = (m) => `<div class="suche"><div class="plan"><img alt="Ablaufdiagramm DIN VDE 0701/0702" draggable="false" src="${window.LF2.r2.diagramm.bilder().fluss.toDataURL()}">
+    const messungHtml = (m) => `<div class="suche"><div class="plan"><img alt="Ablaufdiagramm DIN VDE 0701/0702" draggable="false" src="${window.LF2.r2.diagramm.ohneTafel().toDataURL()}">
         ${KAESTEN.map(([t, x, y, w, hoehe], i) => `<button data-kasten="${i}" aria-label="${t}" style="left:${(x - w / 2) / BILD[0] * 100}%;top:${(y - hoehe / 2) / BILD[1] * 100}%;width:${w / BILD[0] * 100}%;height:${hoehe / BILD[1] * 100}%"></button>`).join('')}
         <div class="uhr" role="status"><span>Das war die falsche Messung.<b class="tu">Klappe die Messungen auf und lies noch einmal nach.</b></span><span data-uhr></span></div></div>
       <div><p style="margin:0 0 18px">${m.text}</p>
@@ -400,7 +401,7 @@ function baue(def) {
       for (const i of S.gespielt || []) z.gespielt[i] = false;
       if (S.messung) z.treffer = [];
       S.leeren?.(z);
-      if (el.querySelector('[data-frei]')) { delete z.werte.frei; merke(''); }
+      el.querySelectorAll('[data-frei]').forEach(t => { delete z.werte[t.dataset.frei]; merke('', t.dataset.frei); });
       z.geloest[n] = false; speichere(z); delete el.dataset.seite; zeichne();
     }
     function rueckfrage(text, ja, f) {
@@ -431,7 +432,7 @@ function baue(def) {
       klick('[data-leeren]', () => rueckfrage('Alle Eingaben auf dieser Seite werden gelöscht.', 'Seite leeren', () => leere(n)));
       klick('[data-neu]', () => rueckfrage('Der Versuch wird komplett zurückgesetzt. Alle Eingaben und gelösten Seiten dieser Station gehen verloren.', 'Alles zurücksetzen', () => {
         // Die Zähler in der Statistik bleiben erhalten
-        speichere(frisch()); merke('');
+        Object.keys(stand().werte).filter(k => k.startsWith('frei')).forEach(k => merke('', k)); speichere(frisch());
         ctx.schliessePanel(); neustart();
       }));
       klick('[data-pruefen]', () => {
@@ -443,8 +444,7 @@ function baue(def) {
         markiere(n);
         el.querySelector('[data-status]').textContent = alle ? 'Alles richtig.' : 'Noch nicht alles richtig.' + (erg.includes('leer') ? ' Gelbe Felder fehlen noch.' : '');
       });
-      const frei = el.querySelector('[data-frei]');
-      if (frei) frei.oninput = () => { const z = stand(); z.werte.frei = frei.value; speichere(z); merke(frei.value); };
+      el.querySelectorAll('[data-frei]').forEach(t => { t.oninput = () => { const z = stand(); z.werte[t.dataset.frei] = t.value; speichere(z); merke(t.value, t.dataset.frei); }; });
       if (S.messung) messung(n);
       S.start?.(h, fertig);
       if (fertig) markiere(n);

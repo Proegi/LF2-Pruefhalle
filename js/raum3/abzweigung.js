@@ -4,7 +4,7 @@
 // fällt erst beim Schutzleiterstrom unter Netzspannung auf. Danach Merkmale und Geräte einordnen.
 // Das Startrelais ist zweipolig gezeichnet. Bei einem einpoligen käme die Prüfspannung über den Neutralleiter hinter das Relais.
 
-const { bild, T, ROT } = window.LF2.r3.fenster;
+const { bild, nr, T, ROT } = window.LF2.r3.fenster;
 const GRUEN = '#2e7d32', AB = 4;      // AB = Platz in stand().gespielt
 
 // ---------- Geräte: [Name, Erklärung beim Überfahren, 0 = Isolation messen | 1 = Abzweigung, Piktogramm] ----------
@@ -25,6 +25,11 @@ const FELDER = {
   a1: { o: ['Der Fehler ist dafür zu klein.', 'Die Prüfspannung kommt nur bis zum offenen Startrelais.', 'Das Prüfgerät ist defekt.'], r: 1 },
   a2: { o: ['erst mit Netzspannung und eingeschaltetem Gerät', 'sobald das Prüfgerät 500 V anlegt', 'wenn der Schutzleiter angeschlossen ist'], r: 0 },
 };
+Object.assign(FELDER, {
+  a3: { o: ['Schutzleiter', 'Außenleiter', 'Neutralleiter'], r: 1 },
+  a4: { o: ['Schutzleiter', 'Neutralleiter', 'Außenleiter'], r: 0 },
+  a5: { o: ['Außenleiter', 'Schutzleiter', 'Neutralleiter'], r: 2 },
+});
 GERAETE.forEach(([, , r], i) => { FELDER['b' + i] = { o: WEGE.map(w => w[0]), r }; });
 
 // ---------- Schaubild ----------
@@ -48,7 +53,7 @@ function schaubild() {
     <path d="M645 232V130" stroke="#5d4037" stroke-width="16" stroke-dasharray="5 3"/><path d="M612 206l12 9 7-13 11 12 9-15 8 14 13-9-3 16 9 9-12 5 6 13-14-3-4 14-11-10-10 13-5-14-14 5 4-14-13-5 11-9z" fill="#2d2016"/><text x="674" y="172" font-size="21" font-weight="600" fill="${ROT}">Isolationsfehler</text>
     <rect x="6" y="150" width="134" height="168" fill="#fdd835" stroke="#3a424b" stroke-width="3"/><rect x="16" y="162" width="114" height="42" fill="#dcedc8" stroke="#3a424b" stroke-width="2"/><text data-t="wert" x="73" y="190" text-anchor="middle" font-size="21" font-weight="600" fill="${T}"></text>
     <g text-anchor="middle" fill="${T}"><text data-t="p1" x="64" y="240" font-size="17"></text><text data-t="p2" x="64" y="262" font-size="15"></text><text data-t="p3" x="64" y="280" font-size="15"></text></g><path data-t="bruecke" d="M124 232V262" stroke="${T}" stroke-width="9"/>
-    <g data-t="fluss"></g></svg>`;
+    <g data-t="fluss"></g>${nr(1, 180, 232) + nr(2, 225, 292) + nr(3, 275, 262)}</svg>`;
 }
 // Ausschnitt aus dem Ablaufdiagramm (Schutzklasse I), der gerade gemessene Weg ist markiert
 const plan = () => `<svg data-plan viewBox="40 560 955 900" role="img" aria-label="Ausschnitt aus dem Ablaufdiagramm mit der Abzweigung 1 vor dem Isolationswiderstand">
@@ -90,7 +95,7 @@ const html = ({ zeile, stand }) => {
   const karten = (platz) => GERAETE.map(([name, tipp, , d], i) => String(wo(i)) !== platz ? '' : `<div class="geraet" data-f="b${i}" tabindex="0" role="button" aria-label="${name}. ${tipp}">${bild(d)}${name}<span class="tipp">${tipp}</span></div>`).join('');
   return `<div class="abschnitt"><p>Im Ablaufdiagramm zweigt vor dem Isolationswiderstand ein Weg ab, markiert mit der Zahl 1. Er führt an der Isolationsmessung vorbei direkt zur Messung von Schutzleiterstrom oder Differenzstrom. Wozu er da ist, siehst du an diesem Kaffeevollautomaten mit Schutzklasse I. Seine Heizung wird über ein Startrelais eingeschaltet.</p></div>
   <div class="paar abzweig"><div>${schaubild()}<div class="tun"><button data-iso>Isolation messen</button><button data-strom>Schutzleiterstrom messen</button><button data-ein>Gerät einschalten</button></div><p class="sagt" role="status"></p></div><div>${plan()}</div></div>
-  <fieldset data-aufg="0" class="fragen"${s.gespielt[AB] ? '' : ' disabled'}>${zeile('', 'a1', 'Warum zeigt die Isolationsmessung trotz Fehler einen guten Wert?')}${zeile('', 'a2', 'Wann schließt das Startrelais?')}</fieldset>
+  <fieldset data-aufg="0"${s.gespielt[AB] ? '' : ' disabled'}>${zeile(1, 'a3')}${zeile(2, 'a4')}${zeile(3, 'a5')}<div class="fragen" style="margin-top:20px">${zeile('', 'a1', 'Warum zeigt die Isolationsmessung trotz Fehler einen guten Wert?')}${zeile('', 'a2', 'Wann schließt das Startrelais?')}</div></fieldset>
   <div class="abschnitt" style="margin-top:34px"><h3>Woran erkennst du solche Geräte?</h3>${baum()}</div>
   <div class="abschnitt"><h3>Geräte einordnen</h3><p style="margin:0"><b class="tu">Ziehe jedes Gerät in die passende Spalte.</b></p>
     <div class="vorrat" data-zone="">${karten('')}</div>

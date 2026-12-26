@@ -29,6 +29,8 @@ const FELDER = {
   e6: { o: ['Gehäuse und Gummifüße', 'nur den Neutralleiter', 'Gehäuse und Schutzleiter'], r: 2 },
   e7: { o: ['weil dort Strom durch einen Widerstand fließt', 'weil die Netzspannung steigt', 'weil der Schutzleiter fehlt'], r: 0 },
   e8: { o: ['Er repariert die Isolierung.', 'Er schaltet ab, bevor es brennt.', 'Er ändert nichts.'], r: 1 },
+  e9: { o: ['Neutralleiter', 'Schutzleiter', 'Außenleiter'], r: 2 },
+  e10: { o: ['Neutralleiter', 'Außenleiter', 'Schutzleiter'], r: 0 },
   z1: { o: ['Basisisolierung', 'Schutzleiter', 'Zugentlastung'], r: 0 },
   z2: { o: ['Erdung', 'Abschirmung', 'zusätzliche Isolierung'], r: 2 },
   z3: { o: ['geerdetes Metall', 'berührbares Metall ohne Schutzleiter', 'spannungsführendes Teil'], r: 1 },
@@ -37,6 +39,8 @@ const FELDER = {
   z6: { o: ['über den Schutzleiter', 'zum Neutralleiter', 'über den Hallenboden'], r: 1 },
   z7: { o: ['Hinstrom und Rückstrom sind gleich groß.', 'Der Strom ist zu groß für ihn.', 'Er ist für Lautsprecher nicht geeignet.'], r: 0 },
   z8: { o: ['wenn das Gerät warm ist', 'wenn der RCD ausgelöst hat', 'wenn er bis zum berührbaren Metall reicht'], r: 2 },
+  z9: { o: ['Außenleiter', 'Schutzleiter', 'Neutralleiter'], r: 0 },
+  z10: { o: ['Außenleiter', 'Neutralleiter', 'Schutzleiter'], r: 1 },
   // 230 V: Strom und Leistung bei 2 MΩ, 1 MΩ und 800 Ω
   t4: { wert: 0.115, tol: 0.0051, e: 'mA' }, t6: { wert: 0.02645, tol: 0.0012, e: 'W' },
   t1: { wert: 0.23, tol: 0.003, e: 'mA' }, t7: { wert: 0.0529, tol: 0.0011, e: 'W' },
@@ -84,7 +88,7 @@ function schaubild(sk, kaputt) {
         : `<path data-t="schnur" fill="none" stroke="${T}" stroke-width="6"/><g data-t="spitze"><path d="M0 0V-20" stroke="#7d8893" stroke-width="6"/><path d="M0 -16V-62" stroke="${ROT}" stroke-width="18"/></g><text data-t="spitzentext" x="762" y="66" font-size="24" font-weight="600" fill="${ROT}">Prüfspitze</text>`}</g>
     <g data-t="fluss"></g>
     ${kaputt ? feuer(sk1 ? 545 : 548, sk1 ? 214 : 300, sk1 ? 1.18 : 1.35) : ''}
-    ${kaputt ? (sk1 ? nr(3, 596, 172) : nr(4, 604, 288)) : sk1 ? nr(1, 440, 232) + nr(2, 250, 292) : nr(1, 440, 232) + nr(2, 730, 136) + nr(3, 470, 78)}
+    ${kaputt ? (sk1 ? nr(5, 596, 172) : nr(6, 604, 288)) : sk1 ? nr(1, 440, 232) + nr(2, 235, 292) + nr(3, 190, 232) + nr(4, 285, 262) : nr(1, 440, 232) + nr(2, 730, 136) + nr(3, 470, 78) + nr(4, 190, 232) + nr(5, 270, 262)}
     <g font-size="19" font-weight="600" fill="${T}"><text data-t="i" x="16" y="80"></text><text data-t="d" x="16" y="106" fill="${ROT}"></text></g>
   </svg>`;
 }
@@ -204,11 +208,11 @@ const bildSeite = (sk) => ({ zeile, stand }) => {
   const g = stand().gespielt, ab = sk === 1 ? 0 : 2, zu = (x) => x ? '' : ' disabled';
   const knoepfe = (rcd) => `<div class="tun"><button data-an></button>${rcd ? '<button data-rcd></button>' : ''}<button data-mess></button></div><p class="sagt" role="status"></p>`;
   const links = sk === 1
-    ? zeile(1, 'e1') + zeile(2, 'e2') + zeile('', 'e3', 'Der Isolationswiderstand soll sein:') + zeile('', 'e4', 'Das Prüfgerät misst zwischen')
-    : zeile(1, 'z1') + zeile(2, 'z2') + zeile(3, 'z3') + zeile('', 'z4', 'Wo liegt beim Messen die Prüfspitze?');
+    ? zeile(1, 'e1') + zeile(2, 'e2') + zeile(3, 'e9') + zeile(4, 'e10') + zeile('', 'e3', 'Der Isolationswiderstand soll sein:') + zeile('', 'e4', 'Das Prüfgerät misst zwischen')
+    : zeile(1, 'z1') + zeile(2, 'z2') + zeile(3, 'z3') + zeile(4, 'z9') + zeile(5, 'z10') + zeile('', 'z4', 'Wo liegt beim Messen die Prüfspitze?');
   const rechts = sk === 1
-    ? zeile(3, 'e5') + zeile('', 'e6', 'Der Fehlerstrom fließt zurück über') + zeile('', 'e7', 'Warum wird die Schadstelle heiß?') + zeile('', 'e8', 'Was ändert der RCD?')
-    : zeile(4, 'z5') + zeile('', 'z6', 'Der Fehlerstrom fließt vom Außenleiter') + zeile('', 'z7', 'Warum löst der RCD nicht aus?') + zeile('', 'z8', 'Wann findet die Messung einen solchen Schaden?');
+    ? zeile(5, 'e5') + zeile('', 'e6', 'Der Fehlerstrom fließt zurück über') + zeile('', 'e7', 'Warum wird die Schadstelle heiß?') + zeile('', 'e8', 'Was ändert der RCD?')
+    : zeile(6, 'z5') + zeile('', 'z6', 'Der Fehlerstrom fließt vom Außenleiter') + zeile('', 'z7', 'Warum löst der RCD nicht aus?') + zeile('', 'z8', 'Wann findet die Messung einen solchen Schaden?');
   return `<div class="paar">
     <div data-bild="0"><h3>Isolierung in Ordnung</h3>${schaubild(sk, false)}${knoepfe(false)}<fieldset data-aufg="0"${zu(g[ab])}>${links}</fieldset></div>
     <div data-bild="1"><h3>Isolierung beschädigt</h3>${schaubild(sk, true)}${knoepfe(sk === 1)}<fieldset data-aufg="1"${zu(g[ab + 1])}>${rechts}</fieldset></div>
@@ -289,7 +293,9 @@ const vertiefung = ({ feld, freitext }) => {
 
 // Version 2: Lückentext gekürzt, Seite Vergleich neu gerechnet, neue Frage beim Freitext.
 // Version 3: Handleuchte gestrichen, auf der Seite Abzweigung andere Fragen und Geräte.
+// Version 4: Außenleiter, Neutralleiter und Schutzleiter werden in jedem Schaubild abgefragt, diese Seiten gelten wieder als ungelöst.
 function migriere(alt, neu, merke) {
+  if (alt.v === 3) return { ...neu, ...alt, v: neu.v, geloest: [0, 1, 2, 3, 4, 5].map(i => ![2, 3, 5].includes(i) && !!(alt.geloest || [])[i]) };
   const s = { ...neu, unfall: !!alt.unfall, war: !!alt.war };
   if (alt.v !== 1 && alt.v !== 2) return s;
   const werte = Object.fromEntries(Object.entries(alt.werte || {}).filter(([k]) => k === 'frei' ? alt.v === 2 : FELDER[k] && !/^b/.test(k)));
@@ -299,7 +305,7 @@ function migriere(alt, neu, merke) {
 }
 
 window.LF2.r3.isolation = baue({
-  id: 'isolation', titel: 'Isolationswiderstand', version: 3, migriere, felder: FELDER,
+  id: 'isolation', titel: 'Isolationswiderstand', version: 4, migriere, felder: FELDER,
   zaehler: { braende: 0, lueckentext: 0, messung: 0, sk1: 0, sk2: 0, tabelle: 0, vertiefung: 0, abzweigung: 0 }, unfallZaehler: 'braende',
   seiten: [
     { titel: 'Warum hat es gebrannt?', kurz: 'Brand', zaehler: 'lueckentext', felder: mit('l'), html: lueckentext },
