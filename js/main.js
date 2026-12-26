@@ -95,9 +95,9 @@ function mausFangen() {
 function mausFreigeben() { if (mausGefangen()) document.exitPointerLock(); }
 renderer.domElement.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse') mausFangen();
-  ziehen = { x: e.clientX, y: e.clientY };
+  if (!ziehen) ziehen = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
-addEventListener('pointerup', () => { ziehen = null; });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (ziehen?.id === e.pointerId) ziehen = null; });
 addEventListener('pointermove', e => {
   if (panelOffen || ebeneOffen) return;
   const empf = window.LF2.mausEmpfindlichkeit || 1;   // Einstellung per Esc (js/einstellungen.js)
@@ -106,10 +106,10 @@ addEventListener('pointermove', e => {
     kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + e.movementY * 0.003 * empf));
     return;
   }
-  if (!ziehen) return;
+  if (!ziehen || ziehen.id !== e.pointerId) return;
   kamYaw -= (e.clientX - ziehen.x) * 0.006 * empf;
   kamPitch = Math.min(1.2, Math.max(0.05, kamPitch + (e.clientY - ziehen.y) * 0.004 * empf));
-  ziehen = { x: e.clientX, y: e.clientY };
+  ziehen.x = e.clientX; ziehen.y = e.clientY;
 });
 renderer.domElement.addEventListener('wheel', e => { kamAbstand = Math.min(16, Math.max(3, kamAbstand + e.deltaY * 0.005)); }, { passive: true });
 
@@ -168,6 +168,13 @@ function naechsteStation() {
     if (d < (s.reichweite ?? 1.8) && d < bd) { beste = s; bd = d; }
   }
   return beste;
+}
+// Auf Handy und Tablet ersetzt der Knopf "Benutzen" (js/handy.js) die Taste E, der Hinweis nennt dann den Knopf
+const knopfE = () => document.getElementById('handyE');
+const istHandy = () => document.body.classList.contains('handy');
+function hinweisText(s) {
+  const text = s.hinweis || 'E: ' + (typeof s.titel === 'function' ? s.titel() : s.titel);
+  return istHandy() ? text.replace(/^E: /, 'Benutzen: ').replace(/^Drücke E /, 'Drücke Benutzen ') : text;
 }
 function benutze() { const s = naechsteStation(); if (s) s.aktion(); }
 
@@ -248,6 +255,7 @@ function bodenhoehe(x, z, y) {
 }
 
 let zuletzt = performance.now(), laufzeit = 0;
+const stickWeich = { vor: 0, seit: 0 };   // geglättete Joystickwerte (Handy)
 const ortAnzeige = document.getElementById('ort');
 const strahl = new THREE.Raycaster();
 
@@ -263,14 +271,24 @@ function schritt(dt) {
   if (tasten.has('KeyS')) vor -= 1;
   if (tasten.has('KeyA')) seit -= 1;
   if (tasten.has('KeyD')) seit += 1;
-  if (gesperrt) { vor = 0; seit = 0; }
+  let faktor = tasten.has('ShiftLeft') || tasten.has('ShiftRight') ? SPRINT : 1;
+  // Joystick (js/handy.js): jede Richtung, Tempo je nach Auslenkung, ganz außen rennen
+  const stick = !gesperrt && window.LF2.stick, weich = 1 - Math.exp(-14 * dt);
+  stickWeich.vor += ((stick ? stick.vor : 0) - stickWeich.vor) * weich;
+  stickWeich.seit += ((stick ? stick.seit : 0) - stickWeich.seit) * weich;
+  const staerke = Math.min(1, Math.hypot(stickWeich.vor, stickWeich.seit));
+  if (!vor && !seit && staerke > 0.03) {
+    vor = stickWeich.vor; seit = stickWeich.seit;
+    faktor = staerke < 0.8 ? staerke / 0.8 : 1 + (staerke - 0.8) / 0.2 * (SPRINT - 1);
+  }
+  if (gesperrt) { vor = 0; seit = 0; stickWeich.vor = stickWeich.seit = 0; }
   const laeuft = vor !== 0 || seit !== 0;
   if (laeuft) {
     const len = Math.hypot(vor, seit);
     // Kamera schaut Richtung -sin(yaw), -cos(yaw)
     const fx = -Math.sin(kamYaw), fz = -Math.cos(kamYaw);
     const rx = -fz, rz = fx;
-    const tempo = TEMPO * (tasten.has('ShiftLeft') || tasten.has('ShiftRight') ? SPRINT : 1);
+    const tempo = TEMPO * faktor;
     const dx = (fx * vor + rx * seit) / len * tempo * dt;
     const dz = (fz * vor + rz * seit) / len * tempo * dt;
     if (!kollidiert(spieler.x + dx, spieler.z, spieler.y)) spieler.x += dx;
@@ -290,8 +308,8 @@ function schritt(dt) {
   // Figur
   figur.position.set(spieler.x, spieler.y, spieler.z);
   figur.rotation.y = spieler.richtung;
-  laufzeit += laeuft ? dt * (tasten.has('ShiftLeft') || tasten.has('ShiftRight') ? 15 : 10) : 0;
-  const schwung = laeuft ? Math.sin(laufzeit) * 0.6 : 0;
+  laufzeit += laeuft ? dt * (faktor > 1 ? 10 + (faktor - 1) / (SPRINT - 1) * 5 : 10 * faktor) : 0;
+  const schwung = laeuft ? Math.sin(laufzeit) * 0.6 * Math.min(1, faktor) : 0;
   armL.rotation.x = armL.userData.halten ?? schwung; armR.rotation.x = armR.userData.halten ?? -schwung;
   beinL.rotation.x = -schwung; beinR.rotation.x = schwung;
 
@@ -309,8 +327,9 @@ function schritt(dt) {
   for (const f of jedesBildListe) f(dt);
   for (const s of stationen) { if (!s.wuerfel) continue; s.wuerfel.rotation.y += dt; s.wuerfel.position.y = 1.6 + Math.sin(performance.now() / 400 + s.x) * 0.08; }
   const s = naechsteStation();
-  if (s && !panelOffen && !ebeneOffen) { hinweis.textContent = s.hinweis || 'E: ' + (typeof s.titel === 'function' ? s.titel() : s.titel); hinweis.style.display = 'block'; }
+  if (s && !panelOffen && !ebeneOffen) { hinweis.textContent = hinweisText(s); hinweis.style.display = 'block'; }
   else hinweis.style.display = 'none';
+  knopfE()?.classList.toggle('bereit', !!s && !gesperrt);
 
   ortAnzeige.textContent = ortVon(spieler.x, spieler.z).name;
 }

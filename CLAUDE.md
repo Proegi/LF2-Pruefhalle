@@ -37,7 +37,7 @@ Fremde Räume nicht verändern. Wenn für den eigenen Raum etwas am Spielkern fe
 index.html            Seite, HUD, Aufgabenfenster, Import-Map
 js/main.js            Spielkern: Figur, Steuerung, Kamera, Kollision, Stationen, Fortschritt
 js/einstellungen.js   Esc öffnet die Einstellungen (Mausempfindlichkeit, gespeichert unter lf2spiel_maus, main.js rechnet mit window.LF2.mausEmpfindlichkeit)
-js/handy.js           Handy- und Tabletsteuerung (Joystick, Benutzen, Springen, Protokoll, Diagramm), schickt dieselben Tastenereignisse wie die Tastatur
+js/handy.js           Handy- und Tabletsteuerung (Joystick, Benutzen, Springen, Protokoll, Diagramm), Knöpfe schicken dieselben Tastenereignisse wie die Tastatur, der Joystick gibt Richtung und Stärke über `LF2.stick` an main.js
 js/welt.js            Grundriss: Böden, Wände, Türen, Türschilder (RAEUME, FLUR)
 js/raeume/startraum.js  Kollege
 js/raeume/raum1.js      Kollege
@@ -116,7 +116,7 @@ Jede Raumdatei registriert sich mit `window.LF2.raeume.<raumId> = { aufbauen };`
 - `ctx.zeigeEbene(element, beimSchliessen)` / `ctx.schliesseEbene()` / `ctx.ebeneOffen()`: zweites Fenster über dem Panel (Prüfhalle: Protokoll während der Messung)
 - `ctx.taste(code, f, { immer: true })`: Taste wirkt auch bei offenem Fenster (Prüfhalle: Tab für das Protokoll)
 - `ctx.figur` (`kopf`, `gesicht`), `ctx.steuerung(an)`: Figur für Zwischensequenzen, Steuerung sperren und freigeben
-- Steuerung: Shift = rennen. Die Maus dreht die Kamera ohne Klick (Pointer Lock beim Klick ins Bild oder beim Loslaufen, Esc gibt sie frei, Fenster geben sie automatisch frei). Finger und Stift drehen per Ziehen. Auf Touchgeräten erscheinen Joystick und Knöpfe aus `js/handy.js` (ab der ersten Berührung oder bei Touch als Hauptzeiger), die Tastenlegende verschwindet dann. Neue Tasten für Räume dort als Knopf ergänzen, falls sie auf dem Handy nötig sind.
+- Steuerung: Shift = rennen. Die Maus dreht die Kamera ohne Klick (Pointer Lock beim Klick ins Bild oder beim Loslaufen, Esc gibt sie frei, Fenster geben sie automatisch frei). Finger und Stift drehen per Ziehen. Auf Touchgeräten erscheinen Joystick und Knöpfe aus `js/handy.js` (ab der ersten Berührung oder bei Touch als Hauptzeiger), die Tastenlegende verschwindet dann. Der Knopf Benutzen ersetzt die Taste E: Vor benutzbaren Dingen leuchtet er orange und der Hinweis heißt "Benutzen: ..." statt "E: ..." (`hinweisText` in `js/main.js`, eigene `hinweis`-Texte deshalb mit "E: " oder "Drücke E " beginnen). Neue Tasten für Räume dort als Knopf ergänzen, falls sie auf dem Handy nötig sind.
 - Oben links steht nur die Tastenlegende (`#steuerung`). Ort, Erledigt-Stand (`#hud`) und die Prüfhallen-Anzeige "Geprüfte Geräte" sind ausgeblendet.
 - Schilder in der Welt nur, wenn die Lehrkraft sie ausdrücklich wünscht. Das Türschild der Prüfhalle lautet "DIN VDE 0701/0702" (`tuerschild` in `RAEUME`).
 
