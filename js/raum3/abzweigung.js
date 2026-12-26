@@ -69,19 +69,19 @@ function male(el, modus, wege = [modus]) {
   el.querySelectorAll('[data-w]').forEach(w => { w.style.display = wege.includes(w.dataset.w) ? '' : 'none'; });
 }
 
-// Entscheidungsbaum: Lässt sich das Gerät ohne Netzspannung einschalten?
+// Entscheidungsbaum: Lässt sich das Gerät ohne Netzspannung einschalten? Abzweigung (1) steht links wie im Ablaufdiagramm.
 function baum() {
   const kasten = (x, y, w, h, farbe, zeilen, schrift = '#fff', extra = '') => `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" fill="${farbe}"${extra}/>` + zeilen.map((t, i) => `<text x="${x}" y="${y + 7 + (i - (zeilen.length - 1) / 2) * 24}" text-anchor="middle" fill="${schrift}" font-size="${i && schrift === '#fff' ? 17 : 19}"${i ? '' : ' font-weight="600"'}>${t}</text>`).join('');
   const pfeil = (d, spitze, x, y, t, strich = '') => `<path d="${d}" fill="none" stroke="${T}" stroke-width="3"${strich}/><path d="M${spitze}Z" fill="${T}"/><text x="${x}" y="${y}" font-size="19" font-weight="600" fill="${T}">${t}</text>`;
   return `<svg class="baum" viewBox="0 0 1000 420" role="img" aria-label="Entscheidungsbaum: Ohne Schalter oder mit einrastendem Schalter Isolation messen, sonst Abzweigung 1 nehmen, im Zweifel in die Betriebsanleitung schauen">
-    ${pfeil('M300 40H150V274', '142 270h16l-8 14', 162, 90, 'nein')}${pfeil('M520 70V126', '512 122h16l-8 14', 532, 108, 'ja')}
-    ${pfeil('M400 216V274', '392 270h16l-8 14', 412, 254, 'ja')}${pfeil('M640 216V274', '632 270h16l-8 14', 652, 254, 'nein')}${pfeil('M720 176H798', '796 168v16l14 -8', 726, 164, 'unsicher', ' stroke-dasharray="7 6"')}
-    ${kasten(520, 40, 440, 60, '#004993', ['Hat das Gerät einen Schalter oder Taster?'])}
-    ${kasten(520, 176, 400, 80, '#004993', ['Bleibt er in seiner Stellung,', 'auch wenn der Stecker gezogen ist?'])}
-    ${kasten(904, 176, 184, 80, '#eef1f4', ['Schau in die', 'Betriebsanleitung'], T)}
-    ${kasten(260, 325, 460, 80, GRUEN, ['Isolation messen', 'Die Prüfspannung erreicht alle Teile.'])}
-    ${kasten(760, 325, 460, 80, ROT, ['Abzweigung (1) nehmen', 'Ein Relais oder Schütz braucht Netzspannung.'])}
-    <g font-size="17" fill="${T}" text-anchor="middle"><text x="760" y="390">Daran erkennst du es: Taster springt zurück, Touchfeld,</text><text x="760" y="412">Bereitschaftsanzeige, nach einem Stromausfall bleibt es aus</text></g></svg>`;
+    ${pfeil('M700 40H850V274', '842 270h16l-8 14', 862, 90, 'nein')}${pfeil('M480 70V126', '472 122h16l-8 14', 492, 108, 'ja')}
+    ${pfeil('M360 216V274', '352 270h16l-8 14', 372, 254, 'nein')}${pfeil('M600 216V274', '592 270h16l-8 14', 612, 254, 'ja')}${pfeil('M280 176H202', '204 168v16l-14 -8', 202, 164, 'unsicher', ' stroke-dasharray="7 6"')}
+    ${kasten(480, 40, 440, 60, '#004993', ['Hat das Gerät einen Schalter oder Taster?'])}
+    ${kasten(480, 176, 400, 80, '#004993', ['Bleibt er in seiner Stellung,', 'auch wenn der Stecker gezogen ist?'])}
+    ${kasten(96, 176, 184, 80, '#eef1f4', ['Schau in die', 'Betriebsanleitung'], T)}
+    ${kasten(740, 325, 460, 80, GRUEN, ['Isolation messen', 'Die Prüfspannung erreicht alle Teile.'])}
+    ${kasten(240, 325, 460, 80, ROT, ['Abzweigung (1) nehmen', 'Ein Relais oder Schütz braucht Netzspannung.'])}
+    <g font-size="17" fill="${T}" text-anchor="middle"><text x="240" y="390">Daran erkennst du es: Taster springt zurück, Touchfeld,</text><text x="240" y="412">Bereitschaftsanzeige, nach einem Stromausfall bleibt es aus</text></g></svg>`;
 }
 
 // ---------- Seite ----------
@@ -94,7 +94,7 @@ const html = ({ zeile, stand }) => {
   <div class="abschnitt" style="margin-top:34px"><h3>Woran erkennst du solche Geräte?</h3>${baum()}</div>
   <div class="abschnitt"><h3>Geräte einordnen</h3><p style="margin:0"><b class="tu">Ziehe jedes Gerät in die passende Spalte.</b></p>
     <div class="vorrat" data-zone="">${karten('')}</div>
-    <div class="zonen">${WEGE.map(([t, u], k) => `<div data-zone="${k}"><strong>${t}</strong>${u}<div class="platz">${karten(String(k))}</div></div>`).join('')}</div></div>`;
+    <div class="zonen">${WEGE.map(([t, u], k) => `<div data-zone="${k}"><strong>${t}</strong>${u}<div class="platz">${karten(String(k))}</div></div>`).reverse().join('')}</div></div>`;
 };
 
 function start(h) {
@@ -151,7 +151,7 @@ function ziehen({ el, stand }) {
     };
     k.onpointerup = (e) => ende(e, true); k.onpointercancel = (e) => ende(e, false);
     k.onkeydown = (e) => {
-      const z = { 0: '', 1: '0', 2: '1' }[e.key];
+      const z = { 0: '', 1: '1', 2: '0' }[e.key];     // 1 = linke Spalte (Abzweigung), 2 = rechte Spalte
       if (z !== undefined) { lege(k, zonen.find(x => x.dataset.zone === z)); k.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehle(gewaehlt === k ? null : k); }
     };
   });
