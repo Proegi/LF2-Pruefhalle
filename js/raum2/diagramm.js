@@ -8,7 +8,7 @@ const QUELLE = 'nach: Amprobe Europe GmbH, Ein kurzer Leitfaden durch die VDE 07
 const ERKLAERUNG = [
   ['*', 'Grenzwert gilt für Anschlussleitungen bis 5 m. Je weitere 7,5 m kommen 0,1 Ω dazu, höchstens aber 1 Ω.'],
   ['1', 'Wenn die Isolationsmessung technisch nicht möglich ist oder nicht sichergestellt ist, dass sie alle Teile unter Netzspannung erfasst (zum Beispiel elektrisches Startrelais): Gleich den Strom messen.'],
-  ['2', 'Die Messmethode ist frei wählbar.'],
+  ['2', 'Die Messmethode ist frei wählbar. Beim Schutzleiterstrom muss das Gerät isoliert aufgestellt sein.'],
   ['3', 'Nur an berührbaren leitfähigen Teilen messen, die nicht mit dem Schutzleiter verbunden sind.'],
 ];
 // Erklärungen als Text (markier- und kopierbar) für Q und "Wie messe ich?"
@@ -107,7 +107,7 @@ function zeichneErklaerung() {
   x.fillStyle = '#004993'; x.font = 'bold 84px Arial'; x.fillText('Erklärungen zum Ablaufdiagramm', 70, 130);
   x.fillStyle = '#f39100'; x.fillRect(70, 160, 300, 12);
   const zeilen = ERKLAERUNG;
-  let y = 290;
+  let y = 270;
   x.font = '62px Arial';
   for (const [n, t] of zeilen) {
     if (n === '*') { x.fillStyle = '#111'; x.font = 'bold 90px Arial'; x.fillText('*', 92, y + 38); x.font = '62px Arial'; }
@@ -119,7 +119,7 @@ function zeichneErklaerung() {
       if (x.measureText(test).width > 2120) { x.fillText(zeile, 200, yy); yy += 76; zeile = w; } else zeile = test;
     }
     x.fillText(zeile, 200, yy);
-    y = yy + 125;
+    y = yy + 108;
   }
   x.fillStyle = '#555'; x.font = '30px Arial'; x.fillText(QUELLE, 70, 1150);
   return c;

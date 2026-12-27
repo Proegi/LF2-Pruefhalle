@@ -76,7 +76,7 @@ function aufbauen(ctx) {
     for (const dx of [-0.6, 0.6]) for (const dz of [-0.375, 0.375]) teil(0.05, 0.75, 0.05, 0xb9bdc2, x + dx, 0.1, z + dz);
     for (const dx of [-0.3, 0.3]) teil(0.13, 0.13, 0.02, 0x8a8f96, x + dx, 0.57, z + 0.39);
   }
-  // Schwebender Auftrag, setze('') blendet ihn aus
+  // Schwebender Auftrag, \n trennt zwei Zeilen, setze('') blendet ihn aus
   let zeit = 0;
   ctx.jedesBild(dt => { zeit += dt; });
   function auftrag(text, x, y, z) {
@@ -89,8 +89,9 @@ function aufbauen(ctx) {
       g.clearRect(0, 0, 1024, 176); g.fillStyle = '#004993'; g.beginPath(); g.roundRect(8, 8, 1008, 140, 36); g.fill();
       g.beginPath(); g.moveTo(482, 146); g.lineTo(542, 146); g.lineTo(512, 174); g.fill();
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      let gr = 62; do g.font = `bold ${gr--}px "Segoe UI", Arial`; while (g.measureText(neu).width > 960);
-      g.fillText(neu, 512, 80); t.needsUpdate = true;
+      const zeilen = neu.split('\n'), gross = zeilen.length > 1 ? 1.35 : 1; s.scale.set(2.9 * gross, 0.5 * gross, 1);
+      let gr = zeilen.length > 1 ? 50 : 62; do g.font = `bold ${gr--}px "Segoe UI", Arial`; while (zeilen.some(q => g.measureText(q).width > 960));
+      zeilen.forEach((q, i) => g.fillText(q, 512, 80 + (i - (zeilen.length - 1) / 2) * 58)); t.needsUpdate = true;
     };
     setze(text);
     return { setze };

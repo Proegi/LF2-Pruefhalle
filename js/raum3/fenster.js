@@ -13,6 +13,7 @@
 // }
 // Aufgaben erst nach dem Durchspielen freigeben: <fieldset data-aufg="0"> ... und h.freigeben([true, false, ...]).
 // Freitext: h.freitext(frage, id), ungeprüft. id = frei (Standard), frei2, ..., landet als antwort, antwort2, ... in der Statistik.
+// seiten[].frei: [ids] = diese Freitexte müssen ausgefüllt sein, damit die Seite als gelöst gilt (der Inhalt bleibt ungeprüft).
 // Zwischenstände einer Seite: stand().extra (frei belegbar). seiten[].geprueft(h, { id: ok | falsch | leer }) läuft bei jedem Prüfen,
 // seiten[].leeren(stand) bei "Seite leeren", h.pruefe(ids) prüft und markiert einzelne Felder (eigener Prüfknopf in der Seite).
 // Diagramm nach der Lösung: <div data-fazit></div>, dorthin wird gescrollt.
@@ -41,7 +42,7 @@ const KAESTEN = [
 const MESSUNGEN = [
   ['Schutzleiterwiderstand', 'Der Prüfling steckt im Prüfgerät, die Prüfspitze liegt an blankem Metall des Gehäuses. Das Prüfgerät schickt 200 mA durch die Schutzleiterverbindung.', 'Wie gut Schutzkontakt und Gehäuse miteinander verbunden sind.'],
   ['Isolationswiderstand', 'Der Prüfling steckt im Prüfgerät und ist eingeschaltet. Außenleiter und Neutralleiter liegen gemeinsam an 500 V Gleichspannung.', 'Wie gut die spannungsführenden Teile gegen Schutzleiter oder berührbares Metall isoliert sind.'],
-  ['Schutzleiterstrom', 'Der Prüfling läuft mit Netzspannung an der Netzsteckdose.', 'Wie viel Strom im Betrieb über den Schutzleiter abfließt.'],
+  ['Schutzleiterstrom', 'Der Prüfling läuft mit Netzspannung an der Netzsteckdose. Er muss isoliert aufgestellt sein und darf nichts Geerdetes berühren.', 'Wie viel Strom im Betrieb über den Schutzleiter abfließt.'],
   ['Differenzstrom', 'Der Prüfling läuft mit Netzspannung an der Netzsteckdose. Das Prüfgerät vergleicht den Strom im Außenleiter mit dem Strom im Neutralleiter.', 'Wie viel Strom auf anderen Wegen als über den Neutralleiter zurückfließt.'],
   ['Ersatzableitstrom', 'Der Prüfling steckt im Prüfgerät und ist eingeschaltet. Statt der Netzspannung liegt eine ungefährliche Prüfspannung an.', 'Wie viel Strom über die Isolierung abfließt.'],
   ['Berührungsstrom', 'Der Prüfling läuft mit Netzspannung. Die Prüfspitze liegt an berührbarem Metall, das keine Schutzleiterverbindung hat.', 'Wie viel Strom durch einen Menschen fließen würde, der dieses Teil anfasst.'],
@@ -202,6 +203,9 @@ const CSS = `
 .sl .einordnen td[data-wahl]:focus-visible{outline:3px solid #f39100;outline-offset:-3px}
 .sl .einordnen i{display:inline-block;width:28px;height:28px;border:2px solid #7b8794;background:#fff;font-style:normal;font-weight:600;font-size:20px;line-height:28px;vertical-align:middle}
 .sl .paar .wie{margin:0 0 12px}
+.sl .warnung{display:flex;gap:22px;align-items:center;background:#c62828;color:#fff;padding:18px 24px;margin:20px 0 26px;font-size:18px}
+.sl .warnung svg{width:84px;flex:none}
+.sl .warnung strong{display:block;font-size:25px;line-height:1.25;margin-bottom:4px}
 .sl .fragen .zeile{grid-template-columns:minmax(0,1fr);gap:4px;margin:0 0 18px}
 .sl .abschnitt{margin:0 0 34px}
 .sl .abschnitt>p{max-width:52em;margin:0 0 14px}
@@ -251,6 +255,9 @@ const CSS = `
   #druck .formel{display:block;margin:1mm 0;color:#545f6a}
   #druck .abschnitt{margin:0 0 6mm;break-inside:avoid}
   #druck .abschnitt>p{margin:0 0 2.5mm;max-width:none}
+  #druck .warnung{padding:3mm 4mm;gap:4mm;margin:3mm 0 4mm;font-size:10.5pt;break-inside:avoid}
+  #druck .warnung svg{width:14mm}
+  #druck .warnung strong{font-size:13pt}
   #druck .klassen{margin:0}
   #druck .klassen th,#druck .klassen td{padding:1.8mm 4mm 1.8mm 0}
   #druck .klassen .sk{gap:3mm}
@@ -419,7 +426,7 @@ function baue(def) {
       const oben = el.dataset.seite === String(n) ? el.querySelector('main')?.scrollTop || 0 : 0; el.dataset.seite = n;
       el.innerHTML = `<header><p${neuesThema ? ' class="neu"' : ''}>${thema ? def.titel : '&nbsp;'}</p><nav aria-label="Seiten">${SEITEN.map((x, i) => `<button data-seite="${i}" class="${i === n ? 'da' : ''}"${offen(s, i) ? '' : ' disabled'}${i === n ? ' aria-current="page"' : ''}>${x.kurz}${s.geloest[i] ? ' ✓' : ''}</button>`).join('')}</nav></header>
         <main><h2>${S.titel}</h2>${S.messung ? messungHtml(S.messung) : S.html(h)}</main>
-        <footer>${S.felder.length ? '<button data-pruefen>Prüfen</button>' : ''}${fertig && n < SEITEN.length - 1 && offen(s, n + 1) ? '<button data-weiter>Weiter</button>' : ''}<span data-status role="status">${fertig ? 'Alles richtig.' : ''}</span><button data-drucken>Alle Seiten drucken</button><button class="neu" data-leeren>Seite leeren</button><button class="neu" data-neu>Versuch neu starten</button></footer>`;
+        <footer>${S.felder.length || S.frei ? '<button data-pruefen>Prüfen</button>' : ''}${fertig && n < SEITEN.length - 1 && offen(s, n + 1) ? '<button data-weiter>Weiter</button>' : ''}<span data-status role="status">${fertig ? (S.frei && !S.felder.length ? 'Seite erledigt.' : 'Alles richtig.') : ''}</span><button data-drucken>Alle Seiten drucken</button><button class="neu" data-leeren>Seite leeren</button><button class="neu" data-neu>Versuch neu starten</button></footer>`;
       el.querySelectorAll('[data-f]').forEach(e => {
         const f = () => { const z = stand(); z.werte[e.dataset.f] = e.value; speichere(z); e.classList.remove('ok', 'falsch', 'leer'); };
         e.addEventListener('input', f); e.addEventListener('change', f);
@@ -437,14 +444,16 @@ function baue(def) {
       }));
       klick('[data-pruefen]', () => {
         const z = stand();
-        const erg = S.felder.map(id => bewerte(id, z.werte[id]));
+        const texte = (S.frei || []).map(id => String(z.werte[id] ?? '').trim() ? 'ok' : 'leer');
+        const erg = [...S.felder.map(id => bewerte(id, z.werte[id])), ...texte];
         const alle = erg.every(r => r === 'ok');
         S.geprueft?.(h, Object.fromEntries(S.felder.map((id, i) => [id, erg[i]])));
         if (!z.geloest[n]) { zaehle(S.zaehler); if (alle) { loeseSeite(n); el.querySelector('[data-fazit]')?.scrollIntoView({ behavior: 'smooth' }); } }
         markiere(n);
-        el.querySelector('[data-status]').textContent = alle ? 'Alles richtig.' : 'Noch nicht alles richtig.' + (erg.includes('leer') ? ' Gelbe Felder fehlen noch.' : '');
+        texte.forEach((r, i) => el.querySelector(`[data-frei="${S.frei[i]}"]`).classList.toggle('leer', r === 'leer'));
+        el.querySelector('[data-status]').textContent = S.frei && !S.felder.length ? (alle ? 'Seite erledigt.' : 'Fülle die gelben Felder noch aus.') : alle ? 'Alles richtig.' : 'Noch nicht alles richtig.' + (erg.includes('leer') ? ' Gelbe Felder fehlen noch.' : '');
       });
-      el.querySelectorAll('[data-frei]').forEach(t => { t.oninput = () => { const z = stand(); z.werte[t.dataset.frei] = t.value; speichere(z); merke(t.value, t.dataset.frei); }; });
+      el.querySelectorAll('[data-frei]').forEach(t => { t.oninput = () => { t.classList.remove('leer'); const z = stand(); z.werte[t.dataset.frei] = t.value; speichere(z); merke(t.value, t.dataset.frei); }; });
       if (S.messung) messung(n);
       S.start?.(h, fertig);
       if (fertig) markiere(n);

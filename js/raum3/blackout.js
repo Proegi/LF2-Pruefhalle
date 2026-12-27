@@ -2,7 +2,8 @@
 const THREE = window.THREE;
 // Raum 3, Station Schutzleiterstrom und Differenzstrom: Szene (Fenster mit den Aufgaben: js/raum3/ableitstrom.js).
 // Die Wichtel bringen vier Moving Heads auf ein Podium. Die SuS schalten sie in beliebiger Reihenfolge ein.
-// Beim letzten löst der gemeinsame RCD aus, es wird dunkel und danach öffnet sich das Fenster.
+// Beim letzten löst der gemeinsame RCD aus, es wird dunkel. Danach schalten sie den RCD wieder ein und wiederholen den Versuch in
+// anderer Reihenfolge: Das zuletzt eingeschaltete Gerät kommt zuerst, der Rest ist frei. Nach dem zweiten Blackout öffnet sich das Fenster.
 // w = Werkzeug aus js/raeume/raum3.js
 
 const MITTE = 30.5, Z = -14, H = 0.4;
@@ -37,32 +38,41 @@ function aufbauen(ctx, w) {
     return p;
   });
 
-  const text = w.auftrag('', MITTE - 0.5, 3.1, Z);
+  const text = w.auftrag('', MITTE - 0.5, 3.1, Z), rcdText = w.auftrag('', VERT.x - 0.3, 2.3, VERT.z);
   const podest = w.podest({ x: MITTE - 4.1, z: -10.6 }, () => !laeuft && !bereit(), () => oeffne());
   let laeuft = false, da = station.stand().unfall, dunkelWar = da;
+  let letzter = null, rcdRaus = false;       // letzter = zuletzt eingeschaltetes Gerät aus Versuch 1 (gesetzt = Versuch 2)
   const bereit = () => da && !dunkelWar;    // Geräte stehen da und der Versuch läuft noch
   koepfe.forEach(p => p.stelle(da)); rcdAus(da);
   if (station.stand().war) podest.zeige(0.01);
 
   async function starte() {
     if (da || laeuft) return;
-    laeuft = true; rcdAus(false);
+    laeuft = true; rcdAus(false); letzter = null; rcdRaus = false;
     window.LF2.spiel.kamera(1.1, 0.3, 6);              // Blick zum Rolltor
     await w.bringe(koepfe.map(p => [p.g, { x: p.x, y: H, z: Z }]));
     koepfe.forEach(p => p.stelle(true));
     await warte(1.2);
     da = true; dunkelWar = laeuft = false; text.setze('Schalte die Moving Heads ein');
   }
+  const nochmal = 'den du zuletzt eingeschaltet hast';
+  function rcdEin() {
+    rcdRaus = false; rcdAus(false); rcdText.setze('');
+    text.setze('Andere Reihenfolge: Beginne mit dem,\n' + nochmal);
+  }
   async function einschalten(p) {
+    if (letzter && p !== letzter && !koepfe.some(q => q.an)) { text.setze('Nicht dieser. Beginne mit dem,\n' + nochmal); return; }
     p.schalte(true);
+    if (letzter) text.setze('Schalte die übrigen Moving Heads ein');
     if (koepfe.some(q => !q.an)) return;
     laeuft = true; text.setze('');
     await warte(1.1);
-    koepfe.forEach(q => q.schalte(false)); rcdAus(true); dunkelWar = true;
+    koepfe.forEach(q => q.schalte(false)); rcdAus(true);
     dunkel.style.opacity = 0.9;
     await warte(2.2);
     await tween(1.2, t => { dunkel.style.opacity = 0.9 * (1 - t); });
-    station.unfall(); podest.zeige(0.9); laeuft = false;
+    if (!letzter) { letzter = p; rcdRaus = true; laeuft = false; rcdText.setze('Schalte den RCD wieder ein'); return; }
+    dunkelWar = true; station.unfall(); podest.zeige(0.9); laeuft = false;
     oeffne();
   }
   function oeffne() {
@@ -70,8 +80,9 @@ function aufbauen(ctx, w) {
   }
 
   w.knopf({ x: MITTE + 3.7, z: -11.2 }, () => !da && !laeuft, starte);
-  for (const p of koepfe) ctx.interaktion({ x: p.x, z: Z + 1, titel: 'Moving Head einschalten', reichweite: 1.4, aktiv: () => !laeuft && bereit() && !p.an, aktion: () => einschalten(p) });
-  return { starte, einschalten, oeffne, koepfe };
+  for (const p of koepfe) ctx.interaktion({ x: p.x, z: Z + 1, titel: 'Moving Head einschalten', reichweite: 1.4, aktiv: () => !laeuft && bereit() && !rcdRaus && !p.an, aktion: () => einschalten(p) });
+  ctx.interaktion({ x: VERT.x, z: VERT.z + 0.8, titel: 'RCD einschalten', reichweite: 1.7, aktiv: () => !laeuft && rcdRaus, aktion: rcdEin });
+  return { starte, einschalten, rcdEin, oeffne, koepfe };
 }
 
 window.LF2.r3.blackout = { aufbauen };

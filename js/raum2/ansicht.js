@@ -49,7 +49,7 @@ const WIE_MESSE_ICH = `<div class="gv-box gv-wie"><details><summary>Wie messe ic
   <details><summary>R-PE Schutzleiterwiderstand</summary><p>Stecker in die Prüfsteckdose. Prüfspitze an blankes Metall, das mit dem Schutzleiter verbunden ist, zum Beispiel an die Erdungsschraube. Drehschalter auf R-PE, START.</p></details>
   <details><summary>R-ISO Isolationswiderstand</summary><p>Stecker in die Prüfsteckdose, Gerät einschalten. Schutzklasse I: ohne Prüfspitze. Schutzklasse II und III: Prüfspitze an berührbares Metall. Drehschalter auf R-ISO, START.</p></details>
   <details><summary>I-EA Ersatzableitstrom</summary><p>Aufbau wie bei R-ISO: Stecker in die Prüfsteckdose, Gerät einschalten, bei Schutzklasse II Prüfspitze an berührbares Metall. Drehschalter auf I-EA, START.</p></details>
-  <details><summary>I-ABL Schutzleiterstrom</summary><p>Stecker in die Netzsteckdose, Gerät einschalten. Prüfspitze abnehmen. Drehschalter auf I-ABL, START. Das Gerät läuft dabei mit Netzspannung.</p></details>
+  <details><summary>I-ABL Schutzleiterstrom</summary><p>Das Gerät muss isoliert aufgestellt sein und darf nichts Geerdetes berühren, sonst fließt ein Teil des Stroms am Messgerät vorbei und der Messwert ist zu klein. Stecker in die Netzsteckdose, Gerät einschalten. Prüfspitze abnehmen. Drehschalter auf I-ABL, START. Das Gerät läuft dabei mit Netzspannung.</p></details>
   <details><summary>I-ABL Berührungsstrom</summary><p>Stecker in die Netzsteckdose, Gerät einschalten. Prüfspitze an berührbares Metall, das nicht mit dem Schutzleiter verbunden ist. Drehschalter auf I-ABL, START.</p></details>
 </details></div>`;
 
@@ -389,7 +389,7 @@ function oeffne(ctx, g, z, { hatMessgeraet, beiSchliessen, protokoll }) {
       const need = SONDE[k];
       if (need) add({ t: kopf + sondeText(need), ok: () => sondeOk(need), blink: () => sondeBlink(need) });
       else add({ t: kopf + 'Diese Messung braucht keine Prüfspitze. Nimm sie ab, falls sie noch am Gerät liegt. Klick rechts auf „Prüfspitze abnehmen“.', ok: () => !z.sonde, blink: sondeWegBlink });
-      add({ t: kopf + `Stell den Drehschalter am Prüfgerät auf ${LABEL[k]}.` + (k === 'iabl' ? ' Ohne Prüfspitze misst du den Schutzleiterstrom.' : k === 'ibs' ? ' Mit Prüfspitze misst du den Berührungsstrom.' : ''),
+      add({ t: kopf + `Stell den Drehschalter am Prüfgerät auf ${LABEL[k]}.` + (k === 'iabl' ? ' Ohne Prüfspitze misst du den Schutzleiterstrom. Das Gerät muss dabei isoliert aufgestellt sein.' : k === 'ibs' ? ' Mit Prüfspitze misst du den Berührungsstrom.' : ''),
         ok: () => z.modus === MODUS[k], blink: () => [qs(`.mg-pos[data-m="${MODUS[k]}"]`)] });
       add({ t: kopf + 'Drück START und lies den Wert im Display ab. Merk dir Wert und Einheit.' + (k === 'rpe' ? ' „> 19,99“ bedeutet: keine leitende Verbindung. Dann liegt die Prüfspitze an der falschen Stelle.' : ''),
         ok: () => !!z.anzeige && z.modus === MODUS[k], blink: () => [qs('.mg-start .start')] });
